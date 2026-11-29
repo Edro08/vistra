@@ -1,0 +1,10 @@
+*.class
+*.log
+.kotlin/
+.gradle/
+build/
+.idea/
+local.properties
+.agents/
+hs_err_pid*
+replay_pid*

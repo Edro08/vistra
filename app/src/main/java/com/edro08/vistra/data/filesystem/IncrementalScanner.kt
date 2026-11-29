@@ -1,0 +1,189 @@
+package com.edro08.vistra.data.filesystem
+
+import com.edro08.vistra.domain.model.CollectionType
+import com.edro08.vistra.domain.model.CoverSource
+import com.edro08.vistra.domain.model.MediaCollection
+import com.edro08.vistra.domain.repository.CbzReader
+import com.edro08.vistra.domain.sort.JunkFilter
+import com.edro08.vistra.domain.sort.NaturalSortComparator
+import java.io.File
+
+/**
+ * Direct `java.io.File` incremental scanner.
+ * Traverses dot-prefixed folders (e.g., `.Extras/`) and `.nomedia` directories,
+ * excludes OS junk, and reuses cached `.cbz` metadata when `lastModified` is unchanged.
+ */
+class IncrementalScanner(
+    private val cbzReader: CbzReader,
+) {
+    data class ScanResult(
+        val collections: List<MediaCollection>,
+    )
+
+    fun scanRoot(
+        rootDir: File,
+        existingByPath: Map<String, MediaCollection>,
+        forceFullScan: Boolean = false,
+        includeHidden: Boolean = true,
+    ): ScanResult {
+        if (!rootDir.exists() || !rootDir.isDirectory || !rootDir.canRead()) {
+            return ScanResult(emptyList())
+        }
+        if (!includeHidden && rootDir.name.startsWith(".")) {
+            return ScanResult(emptyList())
+        }
+        val rootPath = rootDir.absolutePath
+        val collected = mutableListOf<MediaCollection>()
+        scanDirectory(
+            dir = rootDir,
+            rootPath = rootPath,
+            parentPath = rootDir.parentFile?.absolutePath ?: "",
+            existingByPath = existingByPath,
+            forceFullScan = forceFullScan,
+            includeHidden = includeHidden,
+            out = collected,
+        )
+        return ScanResult(collected)
+    }
+
+    private fun scanDirectory(
+        dir: File,
+        rootPath: String,
+        parentPath: String,
+        existingByPath: Map<String, MediaCollection>,
+        forceFullScan: Boolean,
+        includeHidden: Boolean,
+        out: MutableList<MediaCollection>,
+    ): DirectorySummary {
+        val children = dir.listFiles() ?: emptyArray()
+
+        var hasNomedia = false
+        val looseImages = mutableListOf<File>()
+        val cbzFiles = mutableListOf<File>()
+        val subDirs = mutableListOf<File>()
+
+        for (child in children) {
+            val name = child.name
+            if (name == ".nomedia" && child.isFile) {
+                hasNomedia = true
+                continue
+            }
+            if (!includeHidden && name.startsWith(".")) {
+                continue
+            }
+            if (child.isDirectory) {
+                if (!JunkFilter.isJunkDirectoryName(name)) {
+                    subDirs.add(child)
+                }
+            } else if (child.isFile) {
+                when {
+                    JunkFilter.isValidImageFileName(name) -> looseImages.add(child)
+                    JunkFilter.isValidCbzFileName(name) -> cbzFiles.add(child)
+                }
+            }
+        }
+
+        if (!includeHidden && hasNomedia && dir.absolutePath != rootPath) {
+            return DirectorySummary(totalItems = 0, cover = null)
+        }
+
+        looseImages.sortWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
+        cbzFiles.sortWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
+        subDirs.sortWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
+
+        val dirPath = dir.absolutePath
+        var totalItems = looseImages.size
+        var fallbackCover: CoverSource? = looseImages.firstOrNull()?.let { CoverSource.FileCover(it.absolutePath) }
+
+        for (cbzFile in cbzFiles) {
+            val cbzPath = cbzFile.absolutePath
+            val cbzLastMod = cbzFile.lastModified()
+            val cached = if (!forceFullScan) existingByPath[cbzPath] else null
+
+            val cbzCollection = if (
+                cached != null &&
+                cached.type == CollectionType.CBZ &&
+                cached.lastModified == cbzLastMod
+            ) {
+                cached.copy(
+                    rootPath = rootPath,
+                    parentPath = dirPath,
+                    isHiddenDot = cbzFile.name.startsWith('.'),
+                    hasNomedia = hasNomedia,
+                )
+            } else {
+                val (coverEntry, pageCount) = cbzReader.getCoverAndCount(cbzFile)
+                val cover = coverEntry?.let {
+                    CoverSource.CbzCover(
+                        cbzPath = cbzPath,
+                        entryName = it,
+                        lastModified = cbzLastMod,
+                    )
+                }
+                MediaCollection(
+                    path = cbzPath,
+                    rootPath = rootPath,
+                    parentPath = dirPath,
+                    name = cbzFile.name,
+                    type = CollectionType.CBZ,
+                    itemCount = pageCount,
+                    directImageCount = pageCount,
+                    cover = cover,
+                    lastModified = cbzLastMod,
+                    isHiddenDot = cbzFile.name.startsWith('.'),
+                    hasNomedia = hasNomedia,
+                )
+            }
+
+            if (cbzCollection.itemCount > 0) {
+                out.add(cbzCollection)
+                totalItems += cbzCollection.itemCount
+                if (fallbackCover == null) {
+                    fallbackCover = cbzCollection.cover
+                }
+            }
+        }
+
+        for (subDir in subDirs) {
+            val subSummary = scanDirectory(
+                dir = subDir,
+                rootPath = rootPath,
+                parentPath = dirPath,
+                existingByPath = existingByPath,
+                forceFullScan = forceFullScan,
+                includeHidden = includeHidden,
+                out = out,
+            )
+            totalItems += subSummary.totalItems
+            if (fallbackCover == null) {
+                fallbackCover = subSummary.cover
+            }
+        }
+
+        val isRoot = dirPath == rootPath
+        if (isRoot || totalItems > 0) {
+            out.add(
+                MediaCollection(
+                    path = dirPath,
+                    rootPath = rootPath,
+                    parentPath = parentPath,
+                    name = dir.name.ifBlank { dirPath },
+                    type = CollectionType.FOLDER,
+                    itemCount = totalItems,
+                    directImageCount = looseImages.size,
+                    cover = fallbackCover,
+                    lastModified = dir.lastModified(),
+                    isHiddenDot = dir.name.startsWith('.'),
+                    hasNomedia = hasNomedia,
+                ),
+            )
+        }
+
+        return DirectorySummary(totalItems = totalItems, cover = fallbackCover)
+    }
+
+    private data class DirectorySummary(
+        val totalItems: Int,
+        val cover: CoverSource?,
+    )
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vistra</string>
+    <string name="app_version_label">Vistra · Versión 1.0</string>
+    <string name="library_title">Biblioteca</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="permission_title">Acceso a todos los archivos</string>
+    <string name="permission_rationale">Vistra necesita acceso completo al almacenamiento para leer carpetas reales, carpetas ocultas (como .Extras/) y archivos .cbz sin modificar tus archivos ni conectarse a internet.</string>
+    <string name="permission_cta">Conceder permiso</string>
+    <string name="empty_library_title">Sin carpetas configuradas</string>
+    <string name="empty_library_body">Añade una o más carpetas raíz para empezar a explorar imágenes y archivos .cbz.</string>
+    <string name="empty_library_cta">Añadir carpeta raíz</string>
+    <string name="search_placeholder">Buscar carpetas o .cbz…</string>
+    <string name="mode_folders">Carpetas</string>
+    <string name="mode_covers">Portadas</string>
+    <string name="viewer_mode_pager">Paginado</string>
+    <string name="viewer_mode_cascade">Cascada</string>
+    <string name="share_chooser_title">Compartir imagen</string>
+</resources>

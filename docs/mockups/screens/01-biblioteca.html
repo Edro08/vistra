@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-theme-locked="dark" data-state="default">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>01 · Biblioteca (Inicio)</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../mockup-shell.css" />
+    <link rel="stylesheet" href="../vistra-app.css" />
+  </head>
+  <body class="mockup-screen vistra-oled">
+    <div class="android-status-bar">
+      <span>20:15</span>
+      <span>100% · Sin red</span>
+    </div>
+
+    <header class="vistra-topbar">
+      <div class="vistra-topbar-left">
+        <h1 class="vistra-title">Biblioteca</h1>
+      </div>
+      <div class="vistra-topbar-actions">
+        <button
+          type="button"
+          class="icon-circle-btn"
+          data-set-state="sort-sheet"
+          title="Ordenar"
+          aria-label="Ordenar"
+        >
+          ⇅
+        </button>
+        <a
+          class="icon-circle-btn"
+          href="04-ajustes.html"
+          title="Ajustes"
+          aria-label="Ajustes"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="4" y1="8" x2="20" y2="8"></line>
+            <line x1="4" y1="16" x2="20" y2="16"></line>
+            <circle cx="9" cy="8" r="2.2" fill="#0d0d0f"></circle>
+            <circle cx="15" cy="16" r="2.2" fill="#0d0d0f"></circle>
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <main class="vistra-main">
+      <!-- SUB-STATE 1: DEFAULT (ROOT FOLDERS AS HORIZONTAL CAROUSEL SECTIONS) -->
+      <section data-state-view="default" data-state-label="1. Biblioteca (Carrusel)">
+        <div class="library-sections">
+          <!-- Root Section 1 -->
+          <div class="library-section">
+            <div class="library-section-header">
+              <a class="library-section-title-link" href="02-explorador.html">
+                <h2 class="library-section-title">Vistra</h2>
+                <span class="library-section-count">683 elementos</span>
+              </a>
+              <a class="library-see-more" href="02-explorador.html">Ver más ›</a>
+            </div>
+            <div class="library-carousel">
+              <a class="album-card carousel-card" href="02-explorador.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-1">
+                    <span class="album-badge-dot">Oculta</span>
+                  </div>
+                </div>
+                <div class="album-name">.Extras</div>
+                <div class="album-count">48 elementos</div>
+              </a>
+
+              <a class="album-card carousel-card" href="02-explorador.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-2"></div>
+                </div>
+                <div class="album-name">Manga</div>
+                <div class="album-count">20 elementos</div>
+              </a>
+
+              <a class="album-card carousel-card" href="03-visor.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-4">
+                    <span class="album-badge">CBZ</span>
+                  </div>
+                </div>
+                <div class="album-name">Cap_012.cbz</div>
+                <div class="album-count">142 elementos</div>
+              </a>
+
+              <a class="album-card carousel-card" href="02-explorador.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-3">
+                    <span class="album-badge-dot">.nomedia</span>
+                  </div>
+                </div>
+                <div class="album-name">Referencia_Arte</div>
+                <div class="album-count">164 elementos</div>
+              </a>
+
+              <a class="album-card carousel-card" href="02-explorador.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-5"></div>
+                </div>
+                <div class="album-name">Capturas_2026</div>
+                <div class="album-count">93 elementos</div>
+              </a>
+            </div>
+          </div>
+
+          <!-- Root Section 2 -->
+          <div class="library-section">
+            <div class="library-section-header">
+              <a class="library-section-title-link" href="02-explorador.html">
+                <h2 class="library-section-title">.Extras</h2>
+                <span class="library-section-count">48 elementos</span>
+              </a>
+              <a class="library-see-more" href="02-explorador.html">Ver más ›</a>
+            </div>
+            <div class="library-carousel">
+              <a class="album-card carousel-card" href="03-visor.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-4">
+                    <span class="album-badge">CBZ</span>
+                  </div>
+                </div>
+                <div class="album-name">Cap_012.cbz</div>
+                <div class="album-count">142 elementos</div>
+              </a>
+
+              <a class="album-card carousel-card" href="03-visor.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-7">
+                    <span class="album-badge">CBZ</span>
+                  </div>
+                </div>
+                <div class="album-name">Especial_01.cbz</div>
+                <div class="album-count">36 elementos</div>
+              </a>
+
+              <a class="album-card carousel-card" href="02-explorador.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-3">
+                    <span class="album-badge-dot">.nomedia</span>
+                  </div>
+                </div>
+                <div class="album-name">Bocetos_RAW</div>
+                <div class="album-count">24 elementos</div>
+              </a>
+
+              <a class="album-card carousel-card" href="02-explorador.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-5"></div>
+                </div>
+                <div class="album-name">Recortes</div>
+                <div class="album-count">12 elementos</div>
+              </a>
+            </div>
+          </div>
+
+          <!-- Root Section 3 (Loose Images Root) -->
+          <div class="library-section">
+            <div class="library-section-header">
+              <a class="library-section-title-link" href="02-explorador.html">
+                <h2 class="library-section-title">Wallpapers_OLED</h2>
+                <span class="library-section-count">37 elementos</span>
+              </a>
+              <a class="library-see-more" href="02-explorador.html">Ver más ›</a>
+            </div>
+            <div class="library-carousel">
+              <a class="album-card carousel-card" href="03-visor.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-7">1.jpg</div>
+                </div>
+              </a>
+              <a class="album-card carousel-card" href="03-visor.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-8">2.jpg</div>
+                </div>
+              </a>
+              <a class="album-card carousel-card" href="03-visor.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-9">3.png</div>
+                </div>
+              </a>
+              <a class="album-card carousel-card" href="03-visor.html">
+                <div class="album-cover">
+                  <div class="album-cover-art art-6">4.avif</div>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="fab-search"
+          data-set-state="search"
+          title="Buscar en biblioteca"
+          aria-label="Buscar"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+        </button>
+      </section>
+
+      <!-- SUB-STATE 2: SEARCH MODE -->
+      <section data-state-view="search" data-state-label="2. Búsqueda">
+        <div class="search-pill">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#b8b8c2"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            type="text"
+            value="Extras"
+            aria-label="Buscar carpetas o archivos CBZ"
+          />
+          <button
+            type="button"
+            class="icon-circle-btn"
+            style="width: 26px; height: 26px; font-size: 12px"
+            data-set-state="default"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="album-grid">
+          <a class="album-card" href="02-explorador.html">
+            <div class="album-cover">
+              <div class="album-cover-art art-1">
+                <span class="album-badge-dot">Oculta</span>
+              </div>
+            </div>
+            <div class="album-name">.Extras</div>
+            <div class="album-count">48 elementos</div>
+          </a>
+
+          <a class="album-card" href="03-visor.html">
+            <div class="album-cover">
+              <div class="album-cover-art art-4">
+                <span class="album-badge">CBZ</span>
+              </div>
+            </div>
+            <div class="album-name">Extras_Vol1.cbz</div>
+            <div class="album-count">24 elementos</div>
+          </a>
+        </div>
+      </section>
+
+      <!-- SUB-STATE 3: SORT & REFRESH SHEET -->
+      <div
+        class="mockup-overlay"
+        data-state-view="sort-sheet"
+        data-state-label="3. Ordenar (Sheet)"
+        data-state-overlay="true"
+      >
+        <div class="vistra-sheet">
+          <div class="mockup-sheet-handle"></div>
+          <div class="row">
+            <strong>Ordenar biblioteca</strong>
+            <button
+              type="button"
+              class="icon-circle-btn"
+              style="width: 30px; height: 30px; font-size: 13px"
+              data-set-state="default"
+            >
+              ✕
+            </button>
+          </div>
+          <button type="button" class="sheet-option is-selected" data-set-state="default">
+            <span>Nombre (orden natural: 2 antes que 10)</span>
+            <span>✓</span>
+          </button>
+          <button type="button" class="sheet-option" data-set-state="default">
+            <span>Fecha de modificación (recientes primero)</span>
+            <span class="muted"></span>
+          </button>
+          <button type="button" class="sheet-option" data-set-state="default">
+            <span>Cantidad de elementos</span>
+            <span class="muted"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB-STATE 4: PERMISSION ONBOARDING (MANAGE_EXTERNAL_STORAGE) -->
+      <section data-state-view="permission" data-state-label="4. Permiso requerido">
+        <div class="state-panel" style="margin-top: 40px">
+          <span class="badge badge-accent">Android 15 · Acceso local</span>
+          <h2>Acceso a todos los archivos</h2>
+          <p>
+            Vistra necesita permiso de almacenamiento completo para leer tus carpetas reales, carpetas ocultas (<code>.Extras/</code>), directorios <code>.nomedia</code> y archivos <code>.cbz</code> sin modificar ni subir nada.
+          </p>
+          <button type="button" class="btn btn-primary" data-set-state="empty">
+            Conceder acceso en Ajustes
+          </button>
+          <span class="muted" style="font-size: 11px">
+            Sin permiso INTERNET · 100% sin conexión
+          </span>
+        </div>
+      </section>
+
+      <!-- SUB-STATE 5: EMPTY LIBRARY (NO ROOT FOLDERS SELECTED) -->
+      <section data-state-view="empty" data-state-label="5. Sin carpetas">
+        <div class="state-panel" style="margin-top: 40px">
+          <span class="badge">Biblioteca vacía</span>
+          <h2>Elige tus carpetas raíz</h2>
+          <p>
+            Selecciona una o más carpetas de tu dispositivo para mostrarlas aquí. Puedes incluir carpetas ocultas como <code>.Extras/</code>.
+          </p>
+          <a class="btn btn-primary" href="04-ajustes.html">
+            + Seleccionar carpetas raíz
+          </a>
+        </div>
+      </section>
+
+      <!-- SUB-STATE 6: CENTERED INDEXING LOADING STATE -->
+      <section data-state-view="loading" data-state-label="6. Indexando">
+        <div class="state-panel" style="margin-top: 72px; text-align: center; align-items: center">
+          <div
+            style="width: 36px; height: 36px; border-radius: 9999px; border: 3px solid rgba(255,255,255,0.14); border-top-color: var(--accent-primary); margin-bottom: 12px"
+            aria-hidden="true"
+          ></div>
+          <h2 style="font-family: var(--font-display); margin: 0">Indexando carpetas...</h2>
+          <p class="muted" style="margin: 6px 0 0; font-size: 12px">
+            Escaneando carpetas reales y archivos .cbz en segundo plano.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script src="../mockup-shell.js"></script>
+  </body>
+</html>

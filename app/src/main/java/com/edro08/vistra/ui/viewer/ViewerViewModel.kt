@@ -1,0 +1,152 @@
+package com.edro08.vistra.ui.viewer
+
+import com.edro08.vistra.domain.model.MediaItem
+import com.edro08.vistra.domain.model.MediaMetadata
+import com.edro08.vistra.domain.model.SortOrder
+import com.edro08.vistra.domain.model.ViewerMode
+import com.edro08.vistra.domain.repository.LibraryRepository
+import com.edro08.vistra.domain.repository.SettingsRepository
+import com.edro08.vistra.domain.repository.ShareHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+
+data class ViewerUiState(
+    val title: String = "",
+    val isCbz: Boolean = false,
+    val items: List<MediaItem> = emptyList(),
+    val currentIndex: Int = 0,
+    val viewerMode: ViewerMode = ViewerMode.PAGER,
+    val isRtlReading: Boolean = false,
+    val controlsVisible: Boolean = true,
+    val isLoading: Boolean = true,
+    val detailsMetadata: MediaMetadata? = null,
+    val showDetailsSheet: Boolean = false,
+)
+
+class ViewerViewModel(
+    private val libraryRepository: LibraryRepository,
+    private val settingsRepository: SettingsRepository,
+    private val shareHelper: ShareHelper,
+    private val targetPath: String,
+    private val isCbz: Boolean,
+    private val initialIndex: Int? = null,
+    private val sortOrder: SortOrder = SortOrder.NAME_ASC,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) {
+    private val _uiState = MutableStateFlow(
+        ViewerUiState(
+            title = File(targetPath).name.ifBlank { targetPath },
+            isCbz = isCbz,
+        ),
+    )
+    val uiState: StateFlow<ViewerUiState> = _uiState.asStateFlow()
+
+    init {
+        loadItems()
+    }
+
+    private fun loadItems() {
+        scope.launch {
+            val defaultMode = settingsRepository.observeSettings().first().defaultViewerMode
+            val items: List<MediaItem> = if (isCbz) {
+                libraryRepository.getCbzPages(targetPath)
+            } else {
+                libraryRepository.getLooseImages(targetPath, sortOrder)
+            }
+
+            val resolvedStart = when {
+                items.isEmpty() -> 0
+                initialIndex != null -> initialIndex.coerceIn(0, items.lastIndex)
+                isCbz -> libraryRepository.getCbzLastPage(targetPath).coerceIn(0, items.lastIndex)
+                else -> 0
+            }
+
+            _uiState.update {
+                it.copy(
+                    items = items,
+                    currentIndex = resolvedStart,
+                    viewerMode = defaultMode,
+                    isLoading = false,
+                )
+            }
+
+            if (isCbz && items.isNotEmpty()) {
+                libraryRepository.saveCbzLastPage(targetPath, resolvedStart, items.size)
+            }
+        }
+    }
+
+    fun onPageChanged(newIndex: Int) {
+        val current = _uiState.value
+        if (current.items.isEmpty()) return
+        val clamped = newIndex.coerceIn(0, current.items.lastIndex)
+        if (clamped == current.currentIndex) return
+
+        _uiState.update { it.copy(currentIndex = clamped) }
+        if (isCbz) {
+            scope.launch {
+                libraryRepository.saveCbzLastPage(targetPath, clamped, current.items.size)
+            }
+        }
+    }
+
+    fun toggleControls() {
+        _uiState.update { it.copy(controlsVisible = !it.controlsVisible) }
+    }
+
+    fun setViewerMode(mode: ViewerMode) {
+        _uiState.update { it.copy(viewerMode = mode) }
+    }
+
+    fun toggleRtlReading() {
+        _uiState.update { it.copy(isRtlReading = !it.isRtlReading) }
+    }
+
+    fun openDetails() {
+        val state = _uiState.value
+        val item = state.items.getOrNull(state.currentIndex) ?: return
+        _uiState.update { it.copy(showDetailsSheet = true, detailsMetadata = null) }
+        scope.launch {
+            val meta = libraryRepository.readImageMetadata(
+                item = item,
+                totalPages = if (isCbz) state.items.size else null,
+            )
+            _uiState.update { it.copy(detailsMetadata = meta) }
+        }
+    }
+
+    fun closeDetails() {
+        _uiState.update { it.copy(showDetailsSheet = false) }
+    }
+
+    fun shareCurrentImage() {
+        val state = _uiState.value
+        val item = state.items.getOrNull(state.currentIndex) ?: return
+        scope.launch(Dispatchers.IO) {
+            when (item) {
+                is MediaItem.ImageFile -> shareHelper.shareLooseImage(item.path)
+                is MediaItem.CbzPage -> shareHelper.shareCbzPage(item.cbzPath, item.entryName)
+            }
+        }
+    }
+
+    fun adjacentPrefetchIndices(currentIndex: Int, itemCount: Int): List<Int> {
+        if (itemCount <= 0) return emptyList()
+        val idx = currentIndex.coerceIn(0, itemCount - 1)
+        return listOf(idx - 1, idx + 1, idx + 2)
+            .filter { it in 0 until itemCount && it != idx }
+    }
+
+    fun dispose() {
+        scope.cancel()
+    }
+}

@@ -1,0 +1,789 @@
+package com.edro08.vistra.ui.viewer
+
+import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import com.edro08.vistra.R
+import com.edro08.vistra.domain.model.MediaItem
+import com.edro08.vistra.domain.model.MediaMetadata
+import com.edro08.vistra.domain.model.ViewerMode
+import com.edro08.vistra.ui.components.SegmentedModePill
+import com.edro08.vistra.ui.components.VistraCircleIconButton
+import com.edro08.vistra.ui.components.formatDisplayPath
+import com.edro08.vistra.ui.components.toImageModel
+import com.edro08.vistra.ui.theme.VistraColors
+import com.edro08.vistra.ui.theme.VistraDimens
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+@Composable
+fun ViewerScreen(
+    viewModel: ViewerViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val view = LocalView.current
+    var showPageJumpSheet by remember { mutableStateOf(false) }
+
+    // Immersive system bars toggle
+    DisposableEffect(state.controlsVisible) {
+        val window = (context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (state.controlsVisible) {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    // Adjacent page prefetching
+    LaunchedEffect(state.currentIndex, state.items) {
+        if (state.items.isEmpty()) return@LaunchedEffect
+        val imageLoader = SingletonImageLoader.get(context)
+        viewModel.adjacentPrefetchIndices(state.currentIndex, state.items.size).forEach { idx ->
+            val item = state.items.getOrNull(idx) ?: return@forEach
+            val req = ImageRequest.Builder(context)
+                .data(item.toImageModel())
+                .build()
+            imageLoader.enqueue(req)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(VistraColors.CanvasBlack),
+    ) {
+        when {
+            state.isLoading -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                    color = VistraColors.AccentPrimary,
+                )
+            }
+
+            state.items.isEmpty() -> {
+                Text(
+                    text = "No se encontraron páginas compatibles",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = VistraColors.TextMuted,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+
+            state.viewerMode == ViewerMode.PAGER -> {
+                PagerContent(
+                    items = state.items,
+                    currentIndex = state.currentIndex,
+                    isRtl = state.isRtlReading,
+                    onPageChanged = viewModel::onPageChanged,
+                    onTapCanvas = viewModel::toggleControls,
+                )
+            }
+
+            else -> {
+                CascadeContent(
+                    items = state.items,
+                    currentIndex = state.currentIndex,
+                    onPageChanged = viewModel::onPageChanged,
+                    onTapCanvas = viewModel::toggleControls,
+                )
+            }
+        }
+
+        // Top floating overlay
+        AnimatedVisibility(
+            visible = state.controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                VistraCircleIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Volver",
+                    onClick = onBack,
+                    containerColor = VistraColors.GlassStrong,
+                )
+
+                Surface(
+                    onClick = { if (state.items.size > 1) showPageJumpSheet = true },
+                    shape = RoundedCornerShape(6.dp),
+                    color = androidx.compose.ui.graphics.Color(0xE60D0D0F),
+                    border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = state.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = VistraColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (state.items.isNotEmpty()) {
+                            Text(
+                                text = "${state.currentIndex + 1} / ${state.items.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VistraColors.TextSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom floating overlay: compact single icon pill [ Mode · Details · Share ]
+        AnimatedVisibility(
+            visible = state.controlsVisible && state.items.isNotEmpty(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = androidx.compose.ui.graphics.Color(0xE60D0D0F),
+                    border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val nextMode = if (state.viewerMode == ViewerMode.PAGER) {
+                            ViewerMode.CASCADE
+                        } else {
+                            ViewerMode.PAGER
+                        }
+                        IconButton(onClick = { viewModel.setViewerMode(nextMode) }) {
+                            Icon(
+                                imageVector = if (state.viewerMode == ViewerMode.PAGER) {
+                                    Icons.Rounded.ViewAgenda
+                                } else {
+                                    Icons.Rounded.ViewCarousel
+                                },
+                                contentDescription = if (state.viewerMode == ViewerMode.PAGER) {
+                                    "Cambiar a cascada"
+                                } else {
+                                    "Cambiar a paginado"
+                                },
+                                tint = VistraColors.TextPrimary,
+                            )
+                        }
+                        if (state.viewerMode == ViewerMode.PAGER && state.items.size > 1) {
+                            IconButton(onClick = viewModel::toggleRtlReading) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = if (state.isRtlReading) {
+                                        "Lectura derecha a izquierda (Manga)"
+                                    } else {
+                                        "Lectura izquierda a derecha"
+                                    },
+                                    tint = if (state.isRtlReading) {
+                                        VistraColors.AccentPrimary
+                                    } else {
+                                        VistraColors.TextPrimary
+                                    },
+                                )
+                            }
+                        }
+                        IconButton(onClick = viewModel::openDetails) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = "Detalles",
+                                tint = VistraColors.TextPrimary,
+                            )
+                        }
+                        IconButton(onClick = viewModel::shareCurrentImage) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Compartir",
+                                tint = VistraColors.TextPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.showDetailsSheet) {
+        DetailsBottomSheet(
+            metadata = state.detailsMetadata,
+            onDismiss = viewModel::closeDetails,
+        )
+    }
+
+    if (showPageJumpSheet && state.items.size > 1) {
+        PageJumpBottomSheet(
+            currentIndex = state.currentIndex,
+            totalCount = state.items.size,
+            onJump = { index ->
+                viewModel.onPageChanged(index)
+                showPageJumpSheet = false
+            },
+            onDismiss = { showPageJumpSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun PagerContent(
+    items: List<MediaItem>,
+    currentIndex: Int,
+    isRtl: Boolean,
+    onPageChanged: (Int) -> Unit,
+    onTapCanvas: () -> Unit,
+) {
+    val pagerState = rememberPagerState(
+        initialPage = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
+        pageCount = { items.size },
+    )
+
+    LaunchedEffect(currentIndex) {
+        val target = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+        if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(target)
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { page -> onPageChanged(page) }
+    }
+
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize(),
+        beyondViewportPageCount = 1,
+        reverseLayout = isRtl,
+    ) { page ->
+        val item = items.getOrNull(page) ?: return@HorizontalPager
+        ZoomableImagePage(
+            item = item,
+            onTap = onTapCanvas,
+        )
+    }
+}
+
+private fun clampZoomOffset(
+    raw: Offset,
+    scale: Float,
+    container: IntSize,
+): Offset {
+    if (scale <= 1f || container.width == 0 || container.height == 0) return Offset.Zero
+    val maxX = (container.width * (scale - 1f)) / 2f
+    val maxY = (container.height * (scale - 1f)) / 2f
+    return Offset(
+        x = raw.x.coerceIn(-maxX, maxX),
+        y = raw.y.coerceIn(-maxY, maxY),
+    )
+}
+
+private fun computeDoubleTapOffset(
+    tapOffset: Offset,
+    targetScale: Float,
+    container: IntSize,
+): Offset {
+    if (container.width == 0 || container.height == 0) return Offset.Zero
+    val center = Offset(container.width / 2f, container.height / 2f)
+    val raw = (center - tapOffset) * (targetScale - 1f)
+    return clampZoomOffset(raw, targetScale, container)
+}
+
+private fun computePinchTransform(
+    scale: Float,
+    offset: Offset,
+    zoom: Float,
+    pan: Offset,
+    centroid: Offset,
+    container: IntSize,
+    maxScale: Float = 5f,
+): Pair<Float, Offset> {
+    val newScale = (scale * zoom).coerceIn(1f, maxScale)
+    if (newScale <= 1f) return 1f to Offset.Zero
+    val center = Offset(container.width / 2f, container.height / 2f)
+    val focalShift = if (centroid != Offset.Unspecified) {
+        (centroid - center - offset) * (1f - newScale / scale)
+    } else {
+        Offset.Zero
+    }
+    val newOffset = clampZoomOffset(offset + pan + focalShift, newScale, container)
+    return newScale to newOffset
+}
+
+@Composable
+private fun ZoomableImagePage(
+    item: MediaItem,
+    onTap: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val scaleAnim = remember(item) { Animatable(1f) }
+    val offsetAnim = remember(item) { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { containerSize = it }
+            .pointerInput(item) {
+                detectTapGestures(
+                    onTap = { onTap() },
+                    onDoubleTap = { tapOffset ->
+                        scope.launch {
+                            if (scaleAnim.value > 1.05f) {
+                                launch { scaleAnim.animateTo(1f, tween(220)) }
+                                launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
+                            } else {
+                                val targetScale = 2.5f
+                                val targetOffset = computeDoubleTapOffset(tapOffset, targetScale, containerSize)
+                                launch { scaleAnim.animateTo(targetScale, tween(220)) }
+                                launch { offsetAnim.animateTo(targetOffset, tween(220)) }
+                            }
+                        }
+                    },
+                )
+            }
+            .pointerInput(item) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pointerCount = event.changes.count { it.pressed }
+                        val currentScale = scaleAnim.value
+                        if (pointerCount >= 2 || currentScale > 1.01f) {
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid(useCurrent = true)
+                            val oldOffset = offsetAnim.value
+                            val (newScale, newOffset) = computePinchTransform(
+                                scale = currentScale,
+                                offset = oldOffset,
+                                zoom = zoom,
+                                pan = pan,
+                                centroid = centroid,
+                                container = containerSize,
+                                maxScale = 5f,
+                            )
+                            val atHorizontalEdge = pointerCount == 1 &&
+                                abs(newOffset.x - oldOffset.x) < 0.5f &&
+                                abs(pan.x) > abs(pan.y) * 1.2f
+                            if (pointerCount >= 2 || (!atHorizontalEdge && (abs(zoom - 1f) > 0.004f || pan != Offset.Zero))) {
+                                scope.launch {
+                                    scaleAnim.snapTo(newScale)
+                                    offsetAnim.snapTo(newOffset)
+                                }
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = item.toImageModel(),
+            contentDescription = item.name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scaleAnim.value
+                    scaleY = scaleAnim.value
+                    translationX = offsetAnim.value.x
+                    translationY = offsetAnim.value.y
+                },
+        )
+    }
+}
+
+@Composable
+private fun CascadeContent(
+    items: List<MediaItem>,
+    currentIndex: Int,
+    onPageChanged: (Int) -> Unit,
+    onTapCanvas: () -> Unit,
+) {
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
+    )
+    val scope = rememberCoroutineScope()
+    val scaleAnim = remember { Animatable(1f) }
+    val offsetAnim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+
+    LaunchedEffect(currentIndex) {
+        val target = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+        if (listState.firstVisibleItemIndex != target && !listState.isScrollInProgress) {
+            listState.scrollToItem(target)
+        }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .distinctUntilChanged()
+            .collect { idx -> onPageChanged(idx) }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { containerSize = it }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onTapCanvas() },
+                    onDoubleTap = { tapOffset ->
+                        scope.launch {
+                            if (scaleAnim.value > 1.05f) {
+                                launch { scaleAnim.animateTo(1f, tween(220)) }
+                                launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
+                            } else {
+                                val targetScale = 2.2f
+                                val targetOffset = computeDoubleTapOffset(tapOffset, targetScale, containerSize)
+                                launch { scaleAnim.animateTo(targetScale, tween(220)) }
+                                launch { offsetAnim.animateTo(Offset(targetOffset.x, 0f), tween(220)) }
+                            }
+                        }
+                    },
+                )
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pointerCount = event.changes.count { it.pressed }
+                        val currentScale = scaleAnim.value
+                        if (pointerCount >= 2 || (currentScale > 1.01f && abs(event.calculatePan().x) > abs(event.calculatePan().y))) {
+                            val zoom = if (pointerCount >= 2) event.calculateZoom() else 1f
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid(useCurrent = true)
+                            val (newScale, newOffset) = computePinchTransform(
+                                scale = currentScale,
+                                offset = offsetAnim.value,
+                                zoom = zoom,
+                                pan = Offset(pan.x, 0f),
+                                centroid = centroid,
+                                container = containerSize,
+                                maxScale = 4f,
+                            )
+                            if (pointerCount >= 2 || abs(pan.x) > 1f) {
+                                scope.launch {
+                                    scaleAnim.snapTo(newScale)
+                                    offsetAnim.snapTo(Offset(newOffset.x, 0f))
+                                }
+                                if (pointerCount >= 2) {
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scaleAnim.value
+                    scaleY = scaleAnim.value
+                    translationX = offsetAnim.value.x
+                },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+        itemsIndexed(
+            items = items,
+            key = { index, item ->
+                when (item) {
+                    is MediaItem.ImageFile -> item.path
+                    is MediaItem.CbzPage -> "${item.cbzPath}#${item.entryName}#$index"
+                }
+            },
+        ) { _, item ->
+                AsyncImage(
+                    model = item.toImageModel(),
+                    contentDescription = item.name,
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailsBottomSheet(
+    metadata: MediaMetadata?,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = VistraColors.SheetSurface,
+        shape = RoundedCornerShape(
+            topStart = VistraDimens.SheetCornerRadius,
+            topEnd = VistraDimens.SheetCornerRadius,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Text(
+                text = "Detalles",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (metadata == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = VistraColors.AccentPrimary)
+                }
+            } else {
+                DetailRow("Nombre", metadata.name)
+                DetailRow("Formato", metadata.format)
+                if (metadata.widthPx != null && metadata.heightPx != null) {
+                    DetailRow("Resolución", "${metadata.widthPx} × ${metadata.heightPx} px")
+                }
+                DetailRow("Tamaño", formatBytes(metadata.sizeBytes))
+                if (metadata.pageCount != null && metadata.currentPage != null) {
+                    DetailRow("Página", "${metadata.currentPage} de ${metadata.pageCount}")
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    color = VistraColors.BorderSubtle,
+                )
+                Text(
+                    text = "Ruta real",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VistraColors.TextMuted,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = formatDisplayPath(metadata.path),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VistraColors.TextSecondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = VistraColors.TextMuted,
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = VistraColors.TextPrimary,
+        )
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) return String.format("%.1f KB", kb)
+    val mb = kb / 1024.0
+    return String.format("%.2f MB", mb)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PageJumpBottomSheet(
+    currentIndex: Int,
+    totalCount: Int,
+    onJump: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var sliderValue by remember(currentIndex) { mutableFloatStateOf((currentIndex + 1).toFloat()) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = VistraColors.SheetSurface,
+        shape = RoundedCornerShape(
+            topStart = VistraDimens.SheetCornerRadius,
+            topEnd = VistraDimens.SheetCornerRadius,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Ir a página",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "${sliderValue.toInt()} / $totalCount",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = VistraColors.AccentPrimary,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Slider(
+                value = sliderValue,
+                onValueChange = { sliderValue = it },
+                valueRange = 1f..totalCount.toFloat(),
+                steps = (totalCount - 2).coerceAtLeast(0),
+                colors = SliderDefaults.colors(
+                    thumbColor = VistraColors.AccentPrimary,
+                    activeTrackColor = VistraColors.AccentPrimary,
+                    inactiveTrackColor = VistraColors.SurfaceMuted,
+                ),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = { onJump((sliderValue.toInt() - 1).coerceIn(0, totalCount - 1)) },
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VistraColors.AccentPrimary,
+                    contentColor = VistraColors.TextOnAccent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Ir a la página ${sliderValue.toInt()}")
+            }
+        }
+    }
+}

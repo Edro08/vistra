@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-theme-locked="dark" data-state="default">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>02 · Explorador de carpeta</title>
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="../mockup-shell.css" />
+    <link rel="stylesheet" href="../vistra-app.css" />
+  </head>
+  <body class="mockup-screen vistra-oled">
+    <div class="android-status-bar">
+      <span>20:15</span>
+      <span>100% · Sin red</span>
+    </div>
+
+    <header class="vistra-topbar">
+      <div class="vistra-topbar-left">
+        <a
+          class="icon-circle-btn"
+          href="01-biblioteca.html"
+          title="Volver a Biblioteca"
+          aria-label="Volver"
+        >
+          ←
+        </a>
+        <h1 class="vistra-title">.Extras</h1>
+      </div>
+      <div class="vistra-topbar-actions">
+        <button
+          type="button"
+          class="icon-circle-btn mode-btn-to-covers"
+          data-set-state="covers"
+          title="Cambiar a vista por portadas"
+          aria-label="Cambiar a vista por portadas"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="icon-circle-btn mode-btn-to-folders"
+          data-set-state="default"
+          title="Cambiar a vista por carpetas"
+          aria-label="Cambiar a vista por carpetas"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="icon-circle-btn"
+          title="Ordenar"
+          aria-label="Ordenar"
+        >
+          ⇅
+        </button>
+        <a
+          class="icon-circle-btn"
+          href="04-ajustes.html"
+          title="Ajustes"
+          aria-label="Ajustes"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="4" y1="8" x2="20" y2="8"></line>
+            <line x1="4" y1="16" x2="20" y2="16"></line>
+            <circle cx="9" cy="8" r="2.2" fill="#0d0d0f"></circle>
+            <circle cx="15" cy="16" r="2.2" fill="#0d0d0f"></circle>
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <main class="vistra-main edge-to-edge">
+      <!-- SUB-STATE 1: STRUCTURED VIEW (SUBFOLDERS/CBZ + DENSE LOOSE IMAGES) -->
+      <section data-state-view="default" data-state-label="1. Vista estructurada">
+        <div class="section-label" style="margin-top: 4px">Subcarpetas y archivos CBZ (4)</div>
+        <div class="album-grid" style="padding: 0 12px 10px">
+          <a class="album-card" href="02-explorador.html" data-set-state="cbz-pages">
+            <div class="album-cover">
+              <div class="album-cover-art art-4">
+                <span class="album-badge">CBZ</span>
+              </div>
+            </div>
+            <div class="album-name">Cap_012.cbz</div>
+            <div class="album-count">142 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="cbz-pages">
+            <div class="album-cover">
+              <div class="album-cover-art art-7">
+                <span class="album-badge">CBZ</span>
+              </div>
+            </div>
+            <div class="album-name">Especial_01.cbz</div>
+            <div class="album-count">36 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="covers">
+            <div class="album-cover">
+              <div class="album-cover-art art-3">
+                <span class="album-badge-dot">.nomedia</span>
+              </div>
+            </div>
+            <div class="album-name">Bocetos_RAW</div>
+            <div class="album-count">24 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="covers">
+            <div class="album-cover">
+              <div class="album-cover-art art-5"></div>
+            </div>
+            <div class="album-name">Recortes</div>
+            <div class="album-count">12 elementos</div>
+          </a>
+        </div>
+
+        <div class="section-label">Imágenes sueltas (orden natural)</div>
+        <div class="dense-photo-grid">
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-1">1.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-2">2.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-3">3.png</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-4">4.webp</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-5">5.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-6">6.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-7">7.avif</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-8">8.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-9">9.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-1">10.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-2">11.jpg</div>
+          </a>
+          <a class="dense-thumb" href="03-visor.html">
+            <div class="dense-thumb-art art-3">12.jpg</div>
+          </a>
+        </div>
+      </section>
+
+      <!-- SUB-STATE 2: FLATTENED-BY-COVERS VIEW -->
+      <section data-state-view="covers" data-state-label="2. Vista por portadas">
+        <div class="album-grid" style="padding: 6px 12px 0">
+          <a class="album-card" href="02-explorador.html" data-set-state="cbz-pages">
+            <div class="album-cover">
+              <div class="album-cover-art art-4">
+                <span class="album-badge">CBZ</span>
+              </div>
+            </div>
+            <div class="album-name">Cap_012.cbz</div>
+            <div class="album-count">142 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="cbz-pages">
+            <div class="album-cover">
+              <div class="album-cover-art art-7">
+                <span class="album-badge">CBZ</span>
+              </div>
+            </div>
+            <div class="album-name">Especial_01.cbz</div>
+            <div class="album-count">36 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="default">
+            <div class="album-cover">
+              <div class="album-cover-art art-3">
+                <span class="album-badge-dot">.nomedia</span>
+              </div>
+            </div>
+            <div class="album-name">Bocetos_RAW</div>
+            <div class="album-count">24 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="default">
+            <div class="album-cover">
+              <div class="album-cover-art art-5"></div>
+            </div>
+            <div class="album-name">Recortes</div>
+            <div class="album-count">12 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="cbz-pages">
+            <div class="album-cover">
+              <div class="album-cover-art art-8">
+                <span class="album-badge">CBZ</span>
+              </div>
+            </div>
+            <div class="album-name">Cap_011.cbz</div>
+            <div class="album-count">54 elementos</div>
+          </a>
+
+          <a class="album-card" href="02-explorador.html" data-set-state="default">
+            <div class="album-cover">
+              <div class="album-cover-art art-2"></div>
+            </div>
+            <div class="album-name">Fondo_Color</div>
+            <div class="album-count">19 elementos</div>
+          </a>
+        </div>
+      </section>
+
+      <!-- SUB-STATE 3: INSIDE CBZ ARCHIVE (DENSE 3-COLUMN PAGE GRID) -->
+      <section data-state-view="cbz-pages" data-state-label="3. Páginas de CBZ">
+        <div style="padding: 4px 12px 10px; display: flex; justify-content: space-between; align-items: center;">
+          <span class="muted" style="font-size: 12px">Cap_012.cbz · Reanuda en pág. 15</span>
+          <button type="button" class="pill-btn" data-set-state="default">
+            ← Carpeta
+          </button>
+        </div>
+        <div class="dense-photo-grid">
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-4">01</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-7">02</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-1">03</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-2">04</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-3">05</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-5">06</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-6">07</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-8">08</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-9">09</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-4">10</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-7">11</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-1">12</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-2">13</div></a>
+          <a class="dense-thumb" href="03-visor.html"><div class="dense-thumb-art art-3">14</div></a>
+          <a class="dense-thumb" href="03-visor.html" style="outline: 2px solid var(--accent-primary); outline-offset: -2px;">
+            <div class="dense-thumb-art art-5">15 ●</div>
+          </a>
+        </div>
+      </section>
+
+      <!-- SUB-STATE 4: INCREMENTAL INDEXING -->
+      <section data-state-view="loading" data-state-label="4. Indexando">
+        <div style="padding: 12px" class="stack">
+          <div class="album-grid">
+            <div class="skeleton" style="aspect-ratio: 1/1; border-radius: 12px"></div>
+            <div class="skeleton" style="aspect-ratio: 1/1; border-radius: 12px"></div>
+            <div class="skeleton" style="aspect-ratio: 1/1; border-radius: 12px"></div>
+          </div>
+          <div class="dense-photo-grid" style="margin-top: 8px">
+            <div class="skeleton" style="aspect-ratio: 1/1"></div>
+            <div class="skeleton" style="aspect-ratio: 1/1"></div>
+            <div class="skeleton" style="aspect-ratio: 1/1"></div>
+            <div class="skeleton" style="aspect-ratio: 1/1"></div>
+            <div class="skeleton" style="aspect-ratio: 1/1"></div>
+            <div class="skeleton" style="aspect-ratio: 1/1"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="../mockup-shell.js"></script>
+  </body>
+</html>

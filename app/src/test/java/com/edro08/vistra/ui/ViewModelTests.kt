@@ -1,0 +1,213 @@
+package com.edro08.vistra.ui
+
+import com.edro08.vistra.domain.model.AppSettings
+import com.edro08.vistra.domain.model.CollectionType
+import com.edro08.vistra.domain.model.ExplorationMode
+import com.edro08.vistra.domain.model.MediaCollection
+import com.edro08.vistra.domain.model.MediaItem
+import com.edro08.vistra.domain.model.MediaMetadata
+import com.edro08.vistra.domain.model.RootFolder
+import com.edro08.vistra.domain.model.SortOrder
+import com.edro08.vistra.domain.model.ViewerMode
+import com.edro08.vistra.domain.repository.LibraryRepository
+import com.edro08.vistra.domain.repository.SettingsRepository
+import com.edro08.vistra.domain.repository.ShareHelper
+import com.edro08.vistra.ui.explorer.ExplorerViewModel
+import com.edro08.vistra.ui.library.LibraryViewModel
+import com.edro08.vistra.ui.viewer.ViewerViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ViewModelTests {
+
+    private class FakeLibraryRepository : LibraryRepository {
+        val roots = MutableStateFlow(
+            listOf(RootFolder("/root", "root", ExplorationMode.STRUCTURED, 1L)),
+        )
+        val collections = MutableStateFlow(
+            listOf(
+                MediaCollection(
+                    path = "/root",
+                    rootPath = "/root",
+                    parentPath = "",
+                    name = "Manga",
+                    type = CollectionType.FOLDER,
+                    itemCount = 12,
+                    directImageCount = 2,
+                    cover = null,
+                    lastModified = 100L,
+                    isHiddenDot = false,
+                    hasNomedia = false,
+                ),
+                MediaCollection(
+                    path = "/root/.Extras",
+                    rootPath = "/root",
+                    parentPath = "/root",
+                    name = ".Extras",
+                    type = CollectionType.FOLDER,
+                    itemCount = 5,
+                    directImageCount = 5,
+                    cover = null,
+                    lastModified = 200L,
+                    isHiddenDot = true,
+                    hasNomedia = false,
+                ),
+            ),
+        )
+        val rootModes = mutableMapOf("/root" to ExplorationMode.STRUCTURED)
+        val cbzLastPages = mutableMapOf("/root/vol1.cbz" to 14)
+
+        override fun observeRootFolders(): Flow<List<RootFolder>> = roots
+        override fun observeRootCollections(sortOrder: SortOrder): Flow<List<MediaCollection>> = collections
+        override fun observeChildCollections(parentPath: String, sortOrder: SortOrder): Flow<List<MediaCollection>> =
+            collections.map { list -> list.filter { it.parentPath == parentPath } }
+
+        override fun observeFlattenedCollections(rootPath: String, sortOrder: SortOrder): Flow<List<MediaCollection>> =
+            collections.map { list -> list.filter { it.rootPath == rootPath && it.directImageCount > 0 } }
+
+        override fun observeCollection(path: String): Flow<MediaCollection?> =
+            collections.map { list -> list.find { it.path == path } }
+
+        override fun observeScanningState(): Flow<Boolean> = MutableStateFlow(false)
+        override suspend fun addRootFolder(path: String) {}
+        override suspend fun removeRootFolder(path: String) {}
+        override suspend fun setRootExplorationMode(rootPath: String, mode: ExplorationMode) {
+            rootModes[rootPath] = mode
+        }
+
+        override suspend fun getRootExplorationMode(rootPath: String): ExplorationMode? = rootModes[rootPath]
+        override suspend fun refreshAll(forceFullScan: Boolean) {}
+        override suspend fun refreshRoot(rootPath: String, forceFullScan: Boolean) {}
+        override suspend fun getLooseImages(folderPath: String, sortOrder: SortOrder): List<MediaItem.ImageFile> = emptyList()
+        override suspend fun getCbzPages(cbzPath: String): List<MediaItem.CbzPage> =
+            (0 until 20).map { idx ->
+                MediaItem.CbzPage(cbzPath, "${idx + 1}.jpg", "${idx + 1}.jpg", idx, 100L, 1L)
+            }
+
+        override suspend fun getCbzLastPage(cbzPath: String): Int = cbzLastPages[cbzPath] ?: 0
+        override suspend fun saveCbzLastPage(cbzPath: String, pageIndex: Int, totalPages: Int) {
+            cbzLastPages[cbzPath] = pageIndex
+        }
+
+        override suspend fun readImageMetadata(item: MediaItem, totalPages: Int?): MediaMetadata =
+            MediaMetadata(item.name, "", "JPG", 100L)
+    }
+
+    private class FakeSettingsRepository : SettingsRepository {
+        val settings = MutableStateFlow(AppSettings())
+        override fun observeSettings(): Flow<AppSettings> = settings
+        override suspend fun setDefaultExplorationMode(mode: ExplorationMode) {}
+        override suspend fun setDefaultViewerMode(mode: ViewerMode) {}
+        override suspend fun setCacheCapBytes(capBytes: Long) {}
+        override suspend fun setShowHiddenFiles(show: Boolean) {}
+        override suspend fun getCacheUsageBytes(): Long = 0L
+        override suspend fun clearImageCache() {}
+    }
+
+    private object NoopShareHelper : ShareHelper {
+        override fun shareLooseImage(filePath: String) {}
+        override fun shareCbzPage(cbzPath: String, entryName: String) {}
+    }
+
+    @Test
+    fun libraryViewModelFiltersBySearchQuery() = runTest {
+        val repo = FakeLibraryRepository()
+        val vm = LibraryViewModel(
+            libraryRepository = repo,
+            initialPermissionGranted = true,
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+
+        assertEquals(2, vm.uiState.value.collections.size)
+        vm.openSearch()
+        vm.updateSearchQuery("extra")
+        assertEquals(1, vm.uiState.value.collections.size)
+        assertEquals(".Extras", vm.uiState.value.collections.first().name)
+
+        vm.closeSearch()
+        assertFalse(vm.uiState.value.isSearchActive)
+        assertEquals(2, vm.uiState.value.collections.size)
+    }
+
+    @Test
+    fun explorerViewModelPersistsExplorationModePerRoot() = runTest {
+        val repo = FakeLibraryRepository()
+        val vm = ExplorerViewModel(
+            libraryRepository = repo,
+            rootPath = "/root",
+            currentPath = "/root",
+            isCbz = false,
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+
+        assertEquals(ExplorationMode.STRUCTURED, vm.uiState.value.explorationMode)
+        vm.setExplorationMode(ExplorationMode.FLATTENED_COVERS)
+        assertEquals(ExplorationMode.FLATTENED_COVERS, vm.uiState.value.explorationMode)
+        assertEquals(ExplorationMode.FLATTENED_COVERS, repo.rootModes["/root"])
+    }
+
+    @Test
+    fun viewerViewModelResumesCbzPageAndPreservesIndexAcrossModeSwitch() = runTest {
+        val repo = FakeLibraryRepository()
+        val settingsRepo = FakeSettingsRepository()
+        val vm = ViewerViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            shareHelper = NoopShareHelper,
+            targetPath = "/root/vol1.cbz",
+            isCbz = true,
+            initialIndex = null,
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+
+        // Resumes at page index 14 (page 15) silently
+        assertEquals(14, vm.uiState.value.currentIndex)
+        assertEquals(ViewerMode.PAGER, vm.uiState.value.viewerMode)
+
+        // Switching to Cascade preserves page index 14
+        vm.setViewerMode(ViewerMode.CASCADE)
+        assertEquals(ViewerMode.CASCADE, vm.uiState.value.viewerMode)
+        assertEquals(14, vm.uiState.value.currentIndex)
+
+        // Navigating to page 16 persists new index and computes adjacent prefetch indices
+        vm.onPageChanged(16)
+        assertEquals(16, repo.cbzLastPages["/root/vol1.cbz"])
+        assertEquals(listOf(15, 17, 18), vm.adjacentPrefetchIndices(16, 20))
+
+        // Tap toggles controls cleanly
+        assertTrue(vm.uiState.value.controlsVisible)
+        vm.toggleControls()
+        assertFalse(vm.uiState.value.controlsVisible)
+    }
+
+    @Test
+    fun adjacentPrefetchIndicesHandlesEmptyAndInitialIndexGreaterThanZero() = runTest {
+        val repo = FakeLibraryRepository()
+        val settingsRepo = FakeSettingsRepository()
+        val vm = ViewerViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            shareHelper = NoopShareHelper,
+            targetPath = "/root/vol1.cbz",
+            isCbz = true,
+            initialIndex = 5,
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+
+        assertEquals(emptyList<Int>(), vm.adjacentPrefetchIndices(currentIndex = 0, itemCount = 0))
+        assertEquals(emptyList<Int>(), vm.adjacentPrefetchIndices(currentIndex = 5, itemCount = 0))
+        assertEquals(5, vm.uiState.value.currentIndex)
+        assertEquals(listOf(4, 6, 7), vm.adjacentPrefetchIndices(currentIndex = 5, itemCount = 20))
+        assertEquals(listOf(18), vm.adjacentPrefetchIndices(currentIndex = 19, itemCount = 20))
+    }
+}

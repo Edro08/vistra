@@ -1,0 +1,112 @@
+package com.edro08.vistra.domain.model
+
+enum class ExplorationMode {
+    STRUCTURED,
+    FLATTENED_COVERS,
+}
+
+enum class SortOrder {
+    NAME_ASC,
+    NAME_DESC,
+    DATE_DESC,
+    DATE_ASC,
+}
+
+enum class ViewerMode {
+    PAGER,
+    CASCADE,
+}
+
+enum class CollectionType {
+    FOLDER,
+    CBZ,
+}
+
+data class RootFolder(
+    val path: String,
+    val displayName: String,
+    val explorationMode: ExplorationMode,
+    val addedAt: Long,
+)
+
+data class CbzPageKey(
+    val cbzPath: String,
+    val entryName: String,
+    val lastModified: Long,
+) {
+    fun cacheKey(): String = "cbz::$cbzPath::$lastModified::$entryName"
+}
+
+sealed interface CoverSource {
+    data class FileCover(val filePath: String) : CoverSource
+    data class CbzCover(
+        val cbzPath: String,
+        val entryName: String,
+        val lastModified: Long,
+    ) : CoverSource
+}
+
+data class MediaCollection(
+    val path: String,
+    val rootPath: String,
+    val parentPath: String,
+    val name: String,
+    val type: CollectionType,
+    val itemCount: Int,
+    val directImageCount: Int,
+    val cover: CoverSource?,
+    val lastModified: Long,
+    val isHiddenDot: Boolean,
+    val hasNomedia: Boolean,
+)
+
+sealed interface MediaItem {
+    val name: String
+    val lastModified: Long
+
+    data class ImageFile(
+        val path: String,
+        override val name: String,
+        val sizeBytes: Long,
+        override val lastModified: Long,
+    ) : MediaItem
+
+    data class CbzPage(
+        val cbzPath: String,
+        val entryName: String,
+        override val name: String,
+        val pageIndex: Int,
+        val sizeBytes: Long,
+        override val lastModified: Long,
+    ) : MediaItem
+}
+
+data class CbzPageEntry(
+    val entryName: String,
+    val displayName: String,
+    val pageIndex: Int,
+    val compressedSize: Long,
+    val uncompressedSize: Long,
+)
+
+data class MediaMetadata(
+    val name: String,
+    val path: String,
+    val format: String,
+    val sizeBytes: Long,
+    val widthPx: Int? = null,
+    val heightPx: Int? = null,
+    val pageCount: Int? = null,
+    val currentPage: Int? = null,
+)
+
+data class AppSettings(
+    val defaultExplorationMode: ExplorationMode = ExplorationMode.STRUCTURED,
+    val defaultViewerMode: ViewerMode = ViewerMode.PAGER,
+    val cacheCapBytes: Long = DEFAULT_CACHE_CAP_BYTES,
+    val showHiddenFiles: Boolean = true,
+) {
+    companion object {
+        const val DEFAULT_CACHE_CAP_BYTES: Long = 512L * 1024L * 1024L
+    }
+}
