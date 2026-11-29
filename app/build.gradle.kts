@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+base {
+    archivesName.set("Vistra")
+}
+
 android {
     namespace = "com.edro08.vistra"
     compileSdk {
