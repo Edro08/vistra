@@ -1,9 +1,12 @@
 package com.edro08.vistra.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +33,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,6 +66,7 @@ import com.edro08.vistra.domain.model.LooseThumbnailKey
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.SortOrder
+import com.edro08.vistra.ui.theme.LocalVistraGradient
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
 import java.io.File
@@ -95,12 +101,13 @@ fun VistraCircleIconButton(
     modifier: Modifier = Modifier,
     containerColor: Color = Color(0xFF0D0D0F),
 ) {
+    val gradient = LocalVistraGradient.current
     Surface(
         onClick = onClick,
         modifier = modifier.size(VistraDimens.TopBarButtonSize),
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(VistraDimens.PixelCornerRadius),
         color = containerColor,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, gradient.subtleBorderBrush),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -117,6 +124,7 @@ fun VistraCircleIconButton(
 fun VistraTopBar(
     title: String,
     onBack: (() -> Unit)? = null,
+    onTitleClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -133,12 +141,20 @@ fun VistraTopBar(
             )
             Spacer(modifier = Modifier.width(12.dp))
         }
+        val titleModifier = Modifier
+            .weight(1f)
+            .let { base ->
+                if (onTitleClick != null) base.clickable(onClick = onTitleClick) else base
+            }
+            .basicMarquee()
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                brush = LocalVistraGradient.current.horizontalBrush,
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = titleModifier,
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -186,17 +202,22 @@ fun <T> SegmentedModePill(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumCard(
     collection: MediaCollection,
     displayName: String = collection.name,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -253,7 +274,7 @@ fun AlbumCard(
             if (collection.type == CollectionType.CBZ) {
                 OverlayTag(
                     text = "CBZ",
-                    containerColor = VistraColors.AccentPrimary.copy(alpha = 0.9f),
+                    containerColor = LocalVistraGradient.current.primary.copy(alpha = 0.9f),
                     textColor = VistraColors.TextOnAccent,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -287,7 +308,7 @@ private fun OverlayTag(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(VistraDimens.PixelCornerRadius))
             .background(containerColor)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
@@ -364,12 +385,13 @@ fun FloatingSearchFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gradient = LocalVistraGradient.current
     Surface(
         onClick = onClick,
         modifier = modifier.size(VistraDimens.FabSize),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(VistraDimens.PixelCornerRadius),
         color = Color(0xFF0D0D0F),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, gradient.borderBrush),
         shadowElevation = 6.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -390,13 +412,14 @@ fun SearchPill(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gradient = LocalVistraGradient.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(VistraDimens.PixelCornerRadius),
         color = Color(0xFF0D0D0F),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, gradient.borderBrush),
     ) {
         Row(
             modifier = Modifier
@@ -503,6 +526,80 @@ fun SortOrderSheet(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CollectionDetailSheet(
+    title: String,
+    path: String?,
+    itemCount: Int? = null,
+    isCbz: Boolean? = null,
+    onDismiss: () -> Unit,
+    onOpen: (() -> Unit)? = null,
+) {
+    val gradient = LocalVistraGradient.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = VistraColors.SheetSurface,
+        contentColor = VistraColors.TextPrimary,
+        shape = RoundedCornerShape(topStart = VistraDimens.SheetCornerRadius, topEnd = VistraDimens.SheetCornerRadius),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "Detalle",
+                style = MaterialTheme.typography.labelMedium,
+                color = gradient.primary,
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    brush = gradient.horizontalBrush,
+                ),
+            )
+            if (isCbz != null || itemCount != null) {
+                val info = buildList {
+                    if (isCbz != null) add(if (isCbz) "Archivo CBZ" else "Carpeta")
+                    if (itemCount != null) add(formatElementCount(itemCount))
+                }.joinToString(" · ")
+                Text(
+                    text = info,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VistraColors.TextSecondary,
+                )
+            }
+            if (!path.isNullOrBlank()) {
+                Text(
+                    text = formatDisplayPath(path),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VistraColors.TextMuted,
+                )
+            }
+            if (onOpen != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onOpen()
+                    },
+                    shape = RoundedCornerShape(VistraDimens.PixelCornerRadius),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = gradient.primary,
+                        contentColor = VistraColors.TextOnAccent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Abrir")
                 }
             }
         }

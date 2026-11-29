@@ -6,6 +6,7 @@ import com.edro08.vistra.domain.model.ExplorationMode
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.MediaMetadata
+import com.edro08.vistra.domain.model.PixelGradientTheme
 import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.domain.model.RootFolder
 import com.edro08.vistra.domain.model.ScanProgress
@@ -65,6 +66,7 @@ interface SettingsRepository {
     suspend fun setCacheCapBytes(capBytes: Long)
     suspend fun setShowHiddenFiles(show: Boolean)
     suspend fun setBiometricLockEnabled(enabled: Boolean)
+    suspend fun setGradientTheme(theme: PixelGradientTheme)
     suspend fun getCacheUsageBytes(): Long
     suspend fun clearImageCache()
 }

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.model.ExplorationMode
+import com.edro08.vistra.domain.model.PixelGradientTheme
 import com.edro08.vistra.domain.model.ViewerMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,6 +22,7 @@ class SettingsDataStore(private val context: Context) {
     private val cacheCapBytesKey = longPreferencesKey("cache_cap_bytes")
     private val showHiddenFilesKey = booleanPreferencesKey("show_hidden_files")
     private val biometricLockKey = booleanPreferencesKey("biometric_lock_enabled")
+    private val gradientThemeKey = stringPreferencesKey("gradient_theme")
 
     val settingsFlow: Flow<AppSettings> = context.vistraSettingsDataStore.data.map { prefs ->
         val exp = prefs[defaultExplorationKey]?.let { raw ->
@@ -34,12 +36,16 @@ class SettingsDataStore(private val context: Context) {
         val cap = prefs[cacheCapBytesKey] ?: AppSettings.DEFAULT_CACHE_CAP_BYTES
         val showHidden = prefs[showHiddenFilesKey] ?: true
         val biometricLock = prefs[biometricLockKey] ?: false
+        val gradient = prefs[gradientThemeKey]?.let { raw ->
+            runCatching { PixelGradientTheme.valueOf(raw) }.getOrNull()
+        } ?: PixelGradientTheme.ARGON
         AppSettings(
             defaultExplorationMode = exp,
             defaultViewerMode = viewer,
             cacheCapBytes = cap,
             showHiddenFiles = showHidden,
             biometricLockEnabled = biometricLock,
+            gradientTheme = gradient,
         )
     }
 
@@ -70,6 +76,12 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setBiometricLockEnabled(enabled: Boolean) {
         context.vistraSettingsDataStore.edit { prefs ->
             prefs[biometricLockKey] = enabled
+        }
+    }
+
+    suspend fun setGradientTheme(theme: PixelGradientTheme) {
+        context.vistraSettingsDataStore.edit { prefs ->
+            prefs[gradientThemeKey] = theme.name
         }
     }
 }

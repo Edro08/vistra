@@ -2,8 +2,11 @@ package com.edro08.vistra.ui.settings
 
 import android.os.Environment
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,14 +60,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.edro08.vistra.R
 import com.edro08.vistra.domain.model.ExplorationMode
+import com.edro08.vistra.domain.model.PixelGradientTheme
 import com.edro08.vistra.domain.model.ViewerMode
 import com.edro08.vistra.domain.sort.JunkFilter
 import com.edro08.vistra.domain.sort.NaturalSortComparator
 import com.edro08.vistra.ui.components.SegmentedModePill
 import com.edro08.vistra.ui.components.VistraTopBar
 import com.edro08.vistra.ui.components.formatDisplayPath
+import com.edro08.vistra.ui.theme.LocalVistraGradient
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
+import com.edro08.vistra.ui.theme.toSpec
 import java.io.File
 
 @Composable
@@ -386,6 +392,60 @@ fun SettingsScreen(
                     }
                 }
 
+                // Pixel Gradient Theme card
+                SettingsSectionCard(title = "Gradiente Pixel") {
+                    Text(
+                        text = "Colores calibrados para fondo OLED #000000",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VistraColors.TextMuted,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val presets = PixelGradientTheme.entries
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        presets.chunked(2).forEach { rowPresets ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                rowPresets.forEach { preset ->
+                                    val spec = preset.toSpec()
+                                    val isSelected = state.settings.gradientTheme == preset
+                                    val shape = RoundedCornerShape(VistraDimens.PixelCornerRadius)
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(shape)
+                                            .background(VistraColors.SurfaceMuted)
+                                            .border(
+                                                width = if (isSelected) 1.5.dp else 1.dp,
+                                                brush = if (isSelected) spec.horizontalBrush else spec.subtleBorderBrush,
+                                                shape = shape,
+                                            )
+                                            .clickable { viewModel.setGradientTheme(preset) }
+                                            .padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(14.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(spec.horizontalBrush),
+                                        )
+                                        Text(
+                                            text = preset.displayName,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                brush = if (isSelected) spec.horizontalBrush else null,
+                                            ),
+                                            color = if (isSelected) VistraColors.TextPrimary else VistraColors.TextSecondary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Privacy card (Biometric Lock)
                 SettingsSectionCard(title = "Privacidad") {
                     Row(
@@ -410,7 +470,7 @@ fun SettingsScreen(
                             onCheckedChange = viewModel::setBiometricLockEnabled,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = VistraColors.TextOnAccent,
-                                checkedTrackColor = VistraColors.AccentPrimary,
+                                checkedTrackColor = LocalVistraGradient.current.primary,
                                 uncheckedThumbColor = VistraColors.TextSecondary,
                                 uncheckedTrackColor = VistraColors.SurfaceMuted,
                                 uncheckedBorderColor = VistraColors.GlassBorder,
@@ -448,11 +508,12 @@ private fun SettingsSectionCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
+    val gradient = LocalVistraGradient.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(VistraDimens.PixelCornerRadius),
         color = VistraColors.SurfaceDark,
-        border = BorderStroke(1.dp, VistraColors.BorderSubtle),
+        border = BorderStroke(1.dp, gradient.subtleBorderBrush),
     ) {
         Column(
             modifier = Modifier
@@ -461,7 +522,9 @@ private fun SettingsSectionCard(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    brush = gradient.horizontalBrush,
+                ),
             )
             Spacer(modifier = Modifier.height(12.dp))
             content()

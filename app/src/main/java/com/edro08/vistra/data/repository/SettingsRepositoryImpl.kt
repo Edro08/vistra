@@ -7,6 +7,7 @@ import com.edro08.vistra.data.db.SettingsDataStore
 import com.edro08.vistra.data.image.VistraImageLoaderFactory
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.model.ExplorationMode
+import com.edro08.vistra.domain.model.PixelGradientTheme
 import com.edro08.vistra.domain.model.ViewerMode
 import com.edro08.vistra.domain.repository.CbzReader
 import com.edro08.vistra.domain.repository.SettingsRepository
@@ -42,6 +43,10 @@ class SettingsRepositoryImpl(
 
     override suspend fun setBiometricLockEnabled(enabled: Boolean) {
         settingsDataStore.setBiometricLockEnabled(enabled)
+    }
+
+    override suspend fun setGradientTheme(theme: PixelGradientTheme) {
+        settingsDataStore.setGradientTheme(theme)
     }
 
     override suspend fun getCacheUsageBytes(): Long = withContext(Dispatchers.IO) {

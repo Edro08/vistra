@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,15 +94,18 @@ class MainActivity : ComponentActivity() {
         )
 
         val container = (application as VistraApplication).container
-        val lockInitially = runBlocking {
-            container.settingsRepository.observeSettings().first().biometricLockEnabled
+        val initialSettings = runBlocking {
+            container.settingsRepository.observeSettings().first()
         }
+        val lockInitially = initialSettings.biometricLockEnabled
         if (intent?.action == Intent.ACTION_VIEW) {
             pendingExternalUri = intent.data
         }
 
         setContent {
-            VistraTheme {
+            val appSettings by container.settingsRepository.observeSettings()
+                .collectAsState(initial = initialSettings)
+            VistraTheme(gradientTheme = appSettings.gradientTheme) {
                 var isUnlocked by remember { mutableStateOf(!lockInitially) }
                 var authError by remember { mutableStateOf<String?>(null) }
                 if (!isUnlocked) {
