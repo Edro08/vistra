@@ -127,12 +127,22 @@ data class RecentItem(
     val updatedAt: Long,
 )
 
+enum class PixelGradientTheme(val displayName: String) {
+    ARGON("Argon"),
+    JSHINE("JShine"),
+    NEUROMANCER("Neuromancer"),
+    BY_DESIGN("By Design"),
+    MAGIC("Magic"),
+    BLEEM("Bleem"),
+}
+
 data class AppSettings(
     val defaultExplorationMode: ExplorationMode = ExplorationMode.STRUCTURED,
     val defaultViewerMode: ViewerMode = ViewerMode.PAGER,
     val cacheCapBytes: Long = DEFAULT_CACHE_CAP_BYTES,
     val showHiddenFiles: Boolean = true,
     val biometricLockEnabled: Boolean = false,
+    val gradientTheme: PixelGradientTheme = PixelGradientTheme.ARGON,
 ) {
     companion object {
         const val DEFAULT_CACHE_CAP_BYTES: Long = 512L * 1024L * 1024L

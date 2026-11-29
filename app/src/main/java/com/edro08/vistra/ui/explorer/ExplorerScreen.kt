@@ -48,11 +48,13 @@ import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.ui.components.AlbumCard
+import com.edro08.vistra.ui.components.CollectionDetailSheet
 import com.edro08.vistra.ui.components.DensePhotoGrid
 import com.edro08.vistra.ui.components.SortOrderSheet
 import com.edro08.vistra.ui.components.VistraCircleIconButton
 import com.edro08.vistra.ui.components.VistraTopBar
 import com.edro08.vistra.ui.components.toThumbnailModel
+import com.edro08.vistra.ui.theme.LocalVistraGradient
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
 
@@ -67,6 +69,8 @@ fun ExplorerScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showSortSheet by remember { mutableStateOf(false) }
+    var showCurrentDetail by remember { mutableStateOf(false) }
+    var detailCollection by remember { mutableStateOf<MediaCollection?>(null) }
 
     Scaffold(
         containerColor = VistraColors.CanvasBlack,
@@ -79,6 +83,7 @@ fun ExplorerScreen(
             VistraTopBar(
                 title = state.title,
                 onBack = onBack,
+                onTitleClick = { showCurrentDetail = true },
                 actions = {
                     if (!state.isCbz) {
                         val nextMode = if (state.explorationMode == ExplorationMode.STRUCTURED) {
@@ -118,7 +123,7 @@ fun ExplorerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp),
-                    color = VistraColors.AccentPrimary,
+                    color = LocalVistraGradient.current.primary,
                     trackColor = VistraColors.SurfaceMuted,
                 )
             }
@@ -145,6 +150,7 @@ fun ExplorerScreen(
                         FlattenedCoversGrid(
                             rootPath = state.rootPath,
                             collections = state.flattenedCollections,
+                            onCollectionLongClick = { detailCollection = it },
                             onOpenCollection = { collection ->
                                 if (collection.path == state.rootPath) {
                                     // Root loose images card ("En esta carpeta")
@@ -161,6 +167,7 @@ fun ExplorerScreen(
                             collections = state.childCollections,
                             looseImages = state.looseImages,
                             onOpenSubCollection = onOpenSubCollection,
+                            onCollectionLongClick = { detailCollection = it },
                             onOpenImage = { index ->
                                 onOpenViewer(state.currentPath, index, false, state.sortOrder)
                             },
@@ -178,6 +185,27 @@ fun ExplorerScreen(
             onDismiss = { showSortSheet = false },
         )
     }
+
+    if (showCurrentDetail) {
+        CollectionDetailSheet(
+            title = state.title,
+            path = state.currentPath,
+            itemCount = if (state.isCbz) state.cbzPages.size else state.childCollections.size + state.looseImages.size,
+            isCbz = state.isCbz,
+            onDismiss = { showCurrentDetail = false },
+        )
+    }
+
+    detailCollection?.let { target ->
+        CollectionDetailSheet(
+            title = target.name,
+            path = target.path,
+            itemCount = target.itemCount,
+            isCbz = target.type == CollectionType.CBZ,
+            onDismiss = { detailCollection = null },
+            onOpen = { onOpenSubCollection(target) },
+        )
+    }
 }
 
 @Composable
@@ -185,6 +213,7 @@ private fun FlattenedCoversGrid(
     rootPath: String,
     collections: List<MediaCollection>,
     onOpenCollection: (MediaCollection) -> Unit,
+    onCollectionLongClick: (MediaCollection) -> Unit = {},
 ) {
     if (collections.isEmpty()) {
         EmptyFolderPlaceholder()
@@ -215,6 +244,7 @@ private fun FlattenedCoversGrid(
                 collection = collection,
                 displayName = label,
                 onClick = { onOpenCollection(collection) },
+                onLongClick = { onCollectionLongClick(collection) },
             )
         }
     }
@@ -225,6 +255,7 @@ private fun StructuredContent(
     collections: List<MediaCollection>,
     looseImages: List<MediaItem.ImageFile>,
     onOpenSubCollection: (MediaCollection) -> Unit,
+    onCollectionLongClick: (MediaCollection) -> Unit,
     onOpenImage: (Int) -> Unit,
 ) {
     if (collections.isEmpty() && looseImages.isEmpty()) {
@@ -268,6 +299,7 @@ private fun StructuredContent(
                 AlbumCard(
                     collection = collection,
                     onClick = { onOpenSubCollection(collection) },
+                    onLongClick = { onCollectionLongClick(collection) },
                 )
             }
         }

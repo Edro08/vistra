@@ -61,6 +61,7 @@ import com.edro08.vistra.domain.model.CollectionType
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.ui.components.AlbumCard
+import com.edro08.vistra.ui.components.CollectionDetailSheet
 import com.edro08.vistra.ui.components.FloatingSearchFab
 import com.edro08.vistra.ui.components.SearchPill
 import com.edro08.vistra.ui.components.SortOrderSheet
@@ -69,6 +70,7 @@ import com.edro08.vistra.ui.components.VistraTopBar
 import com.edro08.vistra.ui.components.formatElementCount
 import com.edro08.vistra.ui.components.toImageModel
 import com.edro08.vistra.ui.components.toThumbnailModel
+import com.edro08.vistra.ui.theme.LocalVistraGradient
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
 
@@ -85,6 +87,7 @@ fun LibraryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showSortSheet by remember { mutableStateOf(false) }
+    var detailCollection by remember { mutableStateOf<MediaCollection?>(null) }
 
     Scaffold(
         containerColor = VistraColors.CanvasBlack,
@@ -128,7 +131,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(2.dp),
-                        color = VistraColors.AccentPrimary,
+                        color = LocalVistraGradient.current.primary,
                         trackColor = VistraColors.SurfaceMuted,
                     )
                 }
@@ -237,6 +240,7 @@ fun LibraryScreen(
                                                 onOpenFolder(col)
                                             }
                                         },
+                                        onCollectionLongClick = { detailCollection = it },
                                         onOpenRootImage = { index ->
                                             onOpenRootImage(section.rootCollection, index)
                                         },
@@ -264,6 +268,23 @@ fun LibraryScreen(
             currentSort = state.sortOrder,
             onSelectSort = viewModel::setSortOrder,
             onDismiss = { showSortSheet = false },
+        )
+    }
+
+    detailCollection?.let { target ->
+        CollectionDetailSheet(
+            title = target.name,
+            path = target.path,
+            itemCount = target.itemCount,
+            isCbz = target.type == CollectionType.CBZ,
+            onDismiss = { detailCollection = null },
+            onOpen = {
+                if (target.type == CollectionType.CBZ) {
+                    onOpenCbz(target)
+                } else {
+                    onOpenFolder(target)
+                }
+            },
         )
     }
 }
@@ -362,6 +383,7 @@ private fun LibraryCarouselSection(
     onSeeAll: () -> Unit,
     onTogglePin: () -> Unit,
     onOpenCollection: (MediaCollection) -> Unit,
+    onCollectionLongClick: (MediaCollection) -> Unit,
     onOpenRootImage: (Int) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -372,6 +394,7 @@ private fun LibraryCarouselSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val gradient = LocalVistraGradient.current
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -379,7 +402,10 @@ private fun LibraryCarouselSection(
             ) {
                 Text(
                     text = section.rootCollection.name,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 18.sp),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 18.sp,
+                        brush = if (section.isPinned) gradient.horizontalBrush else null,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -397,21 +423,21 @@ private fun LibraryCarouselSection(
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(VistraDimens.PixelCornerRadius))
                         .clickable(onClick = onTogglePin),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (section.isPinned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         contentDescription = if (section.isPinned) "Quitar favorito" else "Fijar favorito",
-                        tint = if (section.isPinned) VistraColors.AccentPrimary else VistraColors.TextMuted,
+                        tint = if (section.isPinned) gradient.primary else VistraColors.TextMuted,
                         modifier = Modifier.size(16.dp),
                     )
                 }
 
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(VistraDimens.PixelCornerRadius))
                         .clickable(onClick = onSeeAll)
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -419,12 +445,12 @@ private fun LibraryCarouselSection(
                     Text(
                         text = "Ver más",
                         style = MaterialTheme.typography.labelMedium,
-                        color = VistraColors.AccentPrimary,
+                        color = gradient.primary,
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = VistraColors.AccentPrimary,
+                        tint = gradient.primary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -445,6 +471,7 @@ private fun LibraryCarouselSection(
                     AlbumCard(
                         collection = child,
                         onClick = { onOpenCollection(child) },
+                        onLongClick = { onCollectionLongClick(child) },
                         modifier = Modifier.width(128.dp),
                     )
                 }
@@ -486,6 +513,7 @@ private fun RecientesSection(
     onClearAll: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
+        val gradient = LocalVistraGradient.current
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -495,7 +523,10 @@ private fun RecientesSection(
         ) {
             Text(
                 text = "Recientes",
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 18.sp),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 18.sp,
+                    brush = gradient.horizontalBrush,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -504,7 +535,7 @@ private fun RecientesSection(
                 style = MaterialTheme.typography.labelMedium,
                 color = VistraColors.TextSecondary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(VistraDimens.PixelCornerRadius))
                     .clickable(onClick = onClearAll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
@@ -543,8 +574,8 @@ private fun RecientesSection(
                         }
                         if (recent.collection.type == CollectionType.CBZ) {
                             androidx.compose.material3.Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = androidx.compose.ui.graphics.Color(0xCC0D0D0F),
+                                shape = RoundedCornerShape(VistraDimens.PixelCornerRadius),
+                                color = gradient.primary.copy(alpha = 0.9f),
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .padding(6.dp),
@@ -552,16 +583,16 @@ private fun RecientesSection(
                                 Text(
                                     text = "CBZ",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = VistraColors.TextPrimary,
+                                    color = VistraColors.TextOnAccent,
                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                                 )
                             }
                         }
                         androidx.compose.material3.Surface(
                             onClick = { onDismissItem(recent.collection.path) },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(VistraDimens.PixelCornerRadius),
                             color = androidx.compose.ui.graphics.Color(0xCC0D0D0F),
-                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
+                            border = BorderStroke(1.dp, gradient.subtleBorderBrush),
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(6.dp)

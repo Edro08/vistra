@@ -2,6 +2,7 @@ package com.edro08.vistra.ui.settings
 
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.model.ExplorationMode
+import com.edro08.vistra.domain.model.PixelGradientTheme
 import com.edro08.vistra.domain.model.RootFolder
 import com.edro08.vistra.domain.model.ScanProgress
 import com.edro08.vistra.domain.model.ViewerMode
@@ -114,6 +115,12 @@ class SettingsViewModel(
     fun setBiometricLockEnabled(enabled: Boolean) {
         scope.launch {
             settingsRepository.setBiometricLockEnabled(enabled)
+        }
+    }
+
+    fun setGradientTheme(theme: PixelGradientTheme) {
+        scope.launch {
+            settingsRepository.setGradientTheme(theme)
         }
     }
 
