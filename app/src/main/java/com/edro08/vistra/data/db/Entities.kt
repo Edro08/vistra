@@ -11,6 +11,7 @@ data class RootFolderEntity(
     val displayName: String,
     val explorationMode: String,
     val addedAt: Long,
+    val isPinned: Boolean = false,
 ) {
     fun toDomain(): RootFolder = RootFolder(
         path = path,
@@ -18,6 +19,7 @@ data class RootFolderEntity(
         explorationMode = runCatching { ExplorationMode.valueOf(explorationMode) }
             .getOrDefault(ExplorationMode.STRUCTURED),
         addedAt = addedAt,
+        isPinned = isPinned,
     )
 }
 
@@ -100,5 +102,12 @@ data class CbzProgressEntity(
     val cbzPath: String,
     val lastPageIndex: Int,
     val totalPages: Int,
+    val updatedAt: Long,
+)
+
+data class ViewerWorkPreferencesEntity(
+    val targetPath: String,
+    val viewerMode: String,
+    val isRtl: Boolean,
     val updatedAt: Long,
 )

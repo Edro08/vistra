@@ -6,9 +6,12 @@ import com.edro08.vistra.domain.model.ExplorationMode
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.MediaMetadata
+import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.domain.model.RootFolder
+import com.edro08.vistra.domain.model.ScanProgress
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.domain.model.ViewerMode
+import com.edro08.vistra.domain.model.ViewerWorkPreferences
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.repository.SettingsRepository
 import com.edro08.vistra.domain.repository.ShareHelper
@@ -79,8 +82,10 @@ class ViewModelTests {
             collections.map { list -> list.find { it.path == path } }
 
         override fun observeScanningState(): Flow<Boolean> = MutableStateFlow(false)
+        override fun observeScanProgress(): Flow<ScanProgress> = MutableStateFlow(ScanProgress())
         override suspend fun addRootFolder(path: String) {}
         override suspend fun removeRootFolder(path: String) {}
+        override suspend fun setRootPinned(rootPath: String, pinned: Boolean) {}
         override suspend fun setRootExplorationMode(rootPath: String, mode: ExplorationMode) {
             rootModes[rootPath] = mode
         }
@@ -99,6 +104,12 @@ class ViewModelTests {
             cbzLastPages[cbzPath] = pageIndex
         }
 
+        override fun observeRecentItems(limit: Int): Flow<List<RecentItem>> = MutableStateFlow(emptyList())
+        override suspend fun removeRecentItem(path: String) {}
+        override suspend fun clearRecentItems() {}
+        override suspend fun getWorkViewerPreferences(targetPath: String): ViewerWorkPreferences? = null
+        override suspend fun saveWorkViewerPreferences(targetPath: String, mode: ViewerMode, isRtl: Boolean) {}
+
         override suspend fun readImageMetadata(item: MediaItem, totalPages: Int?): MediaMetadata =
             MediaMetadata(item.name, "", "JPG", 100L)
     }
@@ -110,6 +121,7 @@ class ViewModelTests {
         override suspend fun setDefaultViewerMode(mode: ViewerMode) {}
         override suspend fun setCacheCapBytes(capBytes: Long) {}
         override suspend fun setShowHiddenFiles(show: Boolean) {}
+        override suspend fun setBiometricLockEnabled(enabled: Boolean) {}
         override suspend fun getCacheUsageBytes(): Long = 0L
         override suspend fun clearImageCache() {}
     }

@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :--- |
 | `01 · Biblioteca (Inicio)` | [`../mockups/screens/01-biblioteca.html`](../mockups/screens/01-biblioteca.html) | Mobile, Tablet | `1. Biblioteca (Carrusel)`, `2. Búsqueda`, `3. Ordenar (Sheet)`, `4. Permiso requerido`, `5. Sin carpetas`, `6. Indexando` |
 | `02 · Explorador de carpeta` | [`../mockups/screens/02-explorador.html`](../mockups/screens/02-explorador.html) | Mobile, Tablet | `1. Vista estructurada`, `2. Vista por portadas`, `3. Páginas de CBZ`, `4. Indexando` |
-| `03 · Visor inmersivo` | [`../mockups/screens/03-visor.html`](../mockups/screens/03-visor.html) | Mobile, Tablet | `1. Controles visibles`, `2. Inmersivo (sin UI)`, `3. Modo Cascada`, `4. Detalles (Sheet)`, `5. Compartir (Android)` |
+| `03 · Visor inmersivo` | [`../mockups/screens/03-visor.html`](../mockups/screens/03-visor.html) | Mobile, Tablet | `1. Controles visibles`, `2. Inmersivo (sin UI)`, `3. Modo Cascada`, `4. Doble página`, `5. Ir a página (Sheet)`, `6. Detalles (Sheet)`, `7. Compartir (Android)` |
 | `04 · Ajustes` | [`../mockups/screens/04-ajustes.html`](../mockups/screens/04-ajustes.html) | Mobile, Tablet | `1. Ajustes`, `2. Caché limpiada`, `3. Añadir carpeta (Sheet)` |
 
 ---
@@ -48,10 +48,13 @@ Tokens are defined in [`../mockups/tokens.css`](../mockups/tokens.css):
 1. **Top Bar (`.vistra-topbar`)**:
    - Left: Optional back button (`36×36px`, `6dp` radius) + single-line truncated title (`20px Bold`, Geist Pixel Square).
    - Right: **Estilo 4** action buttons (`6dp` radius, `#0D0D0F`, `rgba(255,255,255,0.25)` border) — in **Biblioteca**, sort pill (`⇅`) + `Tune` Settings icon; in **Explorador**, a compact mode-toggle icon (`Carpetas` folder icon ↔ `Portadas` grid icon) next to `⇅` sort and `Tune` settings, reclaiming full vertical space for content.
-2. **Library Sections & Horizontal Carousel (`.library-section`, `.library-carousel`)**:
-   - In **Biblioteca**, each configured root folder renders as a vertical section:
+2. **Library Sections, Recientes & Pinned Favorites (`.continue-strip`, `.library-section`, `.library-carousel`)**:
+   - **Recientes (v2)**: Compact horizontal strip at the top of Biblioteca showing recent `.cbz` archives with cover, thin accent progress bar, `Pág. N / Total` subtitle, a compact `Limpiar` action in the section header to clear the entire strip, and a small `×` dismiss button on the top-right corner of each card to remove a single entry.
+   - **Favoritos fijados (v2)**: Pinned root folders (`★ Fijada` badge) appear first in Biblioteca.
+   - Each configured root folder renders as a vertical section:
      - **Section Header**: Root folder name (Geist Pixel Square) + unified count (`N elementos`) on the left, and a compact `Ver más ›` action on the right (tapping `Ver más ›` or the title opens that root in **Explorador**).
      - **Horizontal Carousel**: Smooth horizontal scrollable row (~2.6 cards visible across the viewport) of child subfolders / `.cbz` archives (or direct image thumbnails if the root only has loose images). Tapping a card opens that collection or `.cbz` directly.
+   - **Detailed Indexing Progress (v2)**: Centered loading state (`6. Indexando`) shows live folder & file progress (e.g., `Indexando .Extras · 24,300 archivos`).
 3. **Album / Folder Card (`.album-card`)**:
    - 3-column grid (`gap: 14px 10px`) in Explorador, or `36%`-width card inside Library carousels.
    - `1:1` rounded-square cover (`12px` radius) with optional top-left origin tag (`Oculta`, `.nomedia`) or top-right `CBZ` badge.
@@ -65,8 +68,11 @@ Tokens are defined in [`../mockups/tokens.css`](../mockups/tokens.css):
    - Expands into a top translucent search pill (`.search-pill`, `8dp` radius, `#0D0D0F`, `rgba(255,255,255,0.25)` border) filtering albums/folders/CBZ archives by name.
 6. **Immersive Viewer Controls (`.viewer-overlay-top`, `.viewer-overlay-bottom`) & Zoom**:
    - Single tap on the canvas toggles visibility between **Controles visibles** and **Inmersivo (sin UI)**.
-   - Top bar: clean `←` button (`6dp` radius) + full-width stretched title/counter pill (`6dp` radius, `#0D0D0F`, `rgba(255,255,255,0.25)` border) extending to the right edge beside `←`.
-   - Bottom floating bar: compact centered pill (`8dp` radius, `#0D0D0F`, `rgba(255,255,255,0.25)` border) of monochrome SVG icons (`[ Modo (Paginado / Cascada) · Detalles (ⓘ) · Compartir ]`), preserving current page index when toggling modes.
+   - Top bar: clean `←` button (`6dp` radius) + full-width stretched title/counter pill (`6dp` radius, `#0D0D0F`, `rgba(255,255,255,0.25)` border) extending to the right edge beside `←`. Tapping the title/counter pill opens the **"Ir a página"** slider bottom sheet (v2).
+   - Bottom floating bar: compact centered pill (`8dp` radius, `#0D0D0F`, `rgba(255,255,255,0.25)` border) of monochrome SVG icons (`[ Paginado / Doble página / Cascada · Manga RTL (⇄) · Detalles (ⓘ) · Compartir ]`), preserving current page index when toggling modes.
+   - **Vistra v2 Reading Modes**:
+     - **Doble página**: Two side-by-side pages on `#000000` (respecting RTL order when `⇄` is active).
+     - **Manga RTL (`⇄`)**: Available in **Paginado** and **Doble página** to invert horizontal page direction.
    - **Zoom & Gestures**:
      - **Paginado**: focal double-tap & pinch zoom (`1x..5x`) with smart edge page-turn when panned to horizontal bounds.
      - **Cascada**: focal double-tap & pinch zoom (`1x..4x`) across the continuous vertical scroll strip.
@@ -112,7 +118,7 @@ flowchart TD
 - **Biblioteca (`01-biblioteca.html`)**: Covers `REQ-01` (permission rationale, empty state, cached index, centered `"Indexando carpetas..."` loading state, pull-to-refresh), `REQ-02` (visible `.Extras/` and `.nomedia` badges), `REQ-03` (carousel sections, strict sort sheet, Estilo 4 floating search).
 - **Explorador (`02-explorador.html`)**: Covers `REQ-03` & `REQ-04` (instant toggle between Structured view and Flattened-by-covers view, dense 3-column edge-to-edge thumbnails, natural numeric order `1.jpg`..`10.jpg`, `.cbz` page grid with silent resume marker).
 - **Visor (`03-visor.html`)**: Covers `REQ-05` & `REQ-06` (OLED `#000000` canvas, tap-to-toggle floating pills, Pager vs. Vertical Cascade preserving index, Details sheet without `ComicInfo.xml`, native Android Share, zero edit/delete actions).
-- **Ajustes (`04-ajustes.html`)**: Covers `REQ-01` & `REQ-06` (root folder management including `.Extras/` and `.nomedia`, default exploration & viewer modes, bounded thumbnail cache status & manual clear, manual reindex, and app version).
+- **Ajustes (`04-ajustes.html`)**: Covers `REQ-01` & `REQ-06` plus v2 controls (root folder management including `.Extras/` and `.nomedia`, default exploration & viewer modes, **Archivos ocultos** toggle `Incluir carpetas y archivos .Oculto`, **Privacidad / Bloqueo biométrico** toggle `Pedir huella al abrir o mostrar ocultos`, bounded thumbnail cache status & manual clear, manual reindex, and app version).
 
 ---
 

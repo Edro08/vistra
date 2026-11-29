@@ -57,15 +57,41 @@ class ViewerViewModel(
     private fun loadItems() {
         scope.launch {
             val defaultMode = settingsRepository.observeSettings().first().defaultViewerMode
-            val items: List<MediaItem> = if (isCbz) {
-                libraryRepository.getCbzPages(targetPath)
-            } else {
-                libraryRepository.getLooseImages(targetPath, sortOrder)
+            val workPrefs = libraryRepository.getWorkViewerPreferences(targetPath)
+            val targetFile = File(targetPath)
+            val isSingleLooseFile = !isCbz && targetFile.isFile
+            var resolvedSingleIndex = 0
+            val items: List<MediaItem> = when {
+                isCbz -> libraryRepository.getCbzPages(targetPath)
+                isSingleLooseFile -> {
+                    val parent = targetFile.parentFile
+                    val siblings = if (parent != null && parent.isDirectory && parent.canRead()) {
+                        libraryRepository.getLooseImages(parent.absolutePath, sortOrder)
+                    } else {
+                        emptyList()
+                    }
+                    if (siblings.isNotEmpty()) {
+                        resolvedSingleIndex = siblings.indexOfFirst { it.path == targetFile.absolutePath }
+                            .coerceAtLeast(0)
+                        siblings
+                    } else {
+                        listOf(
+                            MediaItem.ImageFile(
+                                path = targetFile.absolutePath,
+                                name = targetFile.name,
+                                sizeBytes = targetFile.length(),
+                                lastModified = targetFile.lastModified(),
+                            ),
+                        )
+                    }
+                }
+                else -> libraryRepository.getLooseImages(targetPath, sortOrder)
             }
 
             val resolvedStart = when {
                 items.isEmpty() -> 0
                 initialIndex != null -> initialIndex.coerceIn(0, items.lastIndex)
+                isSingleLooseFile -> resolvedSingleIndex
                 isCbz -> libraryRepository.getCbzLastPage(targetPath).coerceIn(0, items.lastIndex)
                 else -> 0
             }
@@ -74,12 +100,13 @@ class ViewerViewModel(
                 it.copy(
                     items = items,
                     currentIndex = resolvedStart,
-                    viewerMode = defaultMode,
+                    viewerMode = workPrefs?.viewerMode ?: defaultMode,
+                    isRtlReading = workPrefs?.isRtl ?: false,
                     isLoading = false,
                 )
             }
 
-            if (isCbz && items.isNotEmpty()) {
+            if (items.isNotEmpty() && !isSingleLooseFile) {
                 libraryRepository.saveCbzLastPage(targetPath, resolvedStart, items.size)
             }
         }
@@ -92,10 +119,8 @@ class ViewerViewModel(
         if (clamped == current.currentIndex) return
 
         _uiState.update { it.copy(currentIndex = clamped) }
-        if (isCbz) {
-            scope.launch {
-                libraryRepository.saveCbzLastPage(targetPath, clamped, current.items.size)
-            }
+        scope.launch {
+            libraryRepository.saveCbzLastPage(targetPath, clamped, current.items.size)
         }
     }
 
@@ -105,10 +130,19 @@ class ViewerViewModel(
 
     fun setViewerMode(mode: ViewerMode) {
         _uiState.update { it.copy(viewerMode = mode) }
+        val rtl = _uiState.value.isRtlReading
+        scope.launch {
+            libraryRepository.saveWorkViewerPreferences(targetPath, mode, rtl)
+        }
     }
 
     fun toggleRtlReading() {
-        _uiState.update { it.copy(isRtlReading = !it.isRtlReading) }
+        val nextRtl = !_uiState.value.isRtlReading
+        val mode = _uiState.value.viewerMode
+        _uiState.update { it.copy(isRtlReading = nextRtl) }
+        scope.launch {
+            libraryRepository.saveWorkViewerPreferences(targetPath, mode, nextRtl)
+        }
     }
 
     fun openDetails() {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +37,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -171,6 +173,16 @@ fun ViewerScreen(
                 )
             }
 
+            state.viewerMode == ViewerMode.DOUBLE_PAGE -> {
+                DoublePageContent(
+                    items = state.items,
+                    currentIndex = state.currentIndex,
+                    isRtl = state.isRtlReading,
+                    onPageChanged = viewModel::onPageChanged,
+                    onTapCanvas = viewModel::toggleControls,
+                )
+            }
+
             else -> {
                 CascadeContent(
                     items = state.items,
@@ -224,8 +236,19 @@ fun ViewerScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (state.items.isNotEmpty()) {
+                            val counterText = if (state.viewerMode == ViewerMode.DOUBLE_PAGE) {
+                                val first = (state.currentIndex / 2) * 2
+                                val second = (first + 1).takeIf { it < state.items.size }
+                                if (second != null) {
+                                    "${first + 1}–${second + 1} / ${state.items.size}"
+                                } else {
+                                    "${first + 1} / ${state.items.size}"
+                                }
+                            } else {
+                                "${state.currentIndex + 1} / ${state.items.size}"
+                            }
                             Text(
-                                text = "${state.currentIndex + 1} / ${state.items.size}",
+                                text = counterText,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VistraColors.TextSecondary,
                             )
@@ -259,27 +282,27 @@ fun ViewerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        val nextMode = if (state.viewerMode == ViewerMode.PAGER) {
-                            ViewerMode.CASCADE
-                        } else {
-                            ViewerMode.PAGER
+                        val nextMode = when (state.viewerMode) {
+                            ViewerMode.PAGER -> ViewerMode.CASCADE
+                            ViewerMode.CASCADE -> ViewerMode.DOUBLE_PAGE
+                            ViewerMode.DOUBLE_PAGE -> ViewerMode.PAGER
                         }
                         IconButton(onClick = { viewModel.setViewerMode(nextMode) }) {
                             Icon(
-                                imageVector = if (state.viewerMode == ViewerMode.PAGER) {
-                                    Icons.Rounded.ViewAgenda
-                                } else {
-                                    Icons.Rounded.ViewCarousel
+                                imageVector = when (state.viewerMode) {
+                                    ViewerMode.PAGER -> Icons.Rounded.ViewCarousel
+                                    ViewerMode.CASCADE -> Icons.Rounded.ViewAgenda
+                                    ViewerMode.DOUBLE_PAGE -> Icons.Rounded.AutoStories
                                 },
-                                contentDescription = if (state.viewerMode == ViewerMode.PAGER) {
-                                    "Cambiar a cascada"
-                                } else {
-                                    "Cambiar a paginado"
+                                contentDescription = when (state.viewerMode) {
+                                    ViewerMode.PAGER -> "Paginado (toca para cascada)"
+                                    ViewerMode.CASCADE -> "Cascada (toca para doble página)"
+                                    ViewerMode.DOUBLE_PAGE -> "Doble página (toca para paginado)"
                                 },
                                 tint = VistraColors.TextPrimary,
                             )
                         }
-                        if (state.viewerMode == ViewerMode.PAGER && state.items.size > 1) {
+                        if (state.viewerMode != ViewerMode.CASCADE && state.items.size > 1) {
                             IconButton(onClick = viewModel::toggleRtlReading) {
                                 Icon(
                                     imageVector = Icons.Rounded.SwapHoriz,
@@ -376,6 +399,159 @@ private fun PagerContent(
     }
 }
 
+@Composable
+private fun DoublePageContent(
+    items: List<MediaItem>,
+    currentIndex: Int,
+    isRtl: Boolean,
+    onPageChanged: (Int) -> Unit,
+    onTapCanvas: () -> Unit,
+) {
+    val spreads = remember(items) { items.chunked(2) }
+    val initialSpread = (currentIndex / 2).coerceIn(0, (spreads.size - 1).coerceAtLeast(0))
+    val pagerState = rememberPagerState(
+        initialPage = initialSpread,
+        pageCount = { spreads.size },
+    )
+
+    LaunchedEffect(currentIndex) {
+        val targetSpread = (currentIndex / 2).coerceIn(0, (spreads.size - 1).coerceAtLeast(0))
+        if (pagerState.currentPage != targetSpread && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(targetSpread)
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { spreadIdx ->
+                onPageChanged((spreadIdx * 2).coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+            }
+    }
+
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize(),
+        beyondViewportPageCount = 1,
+        reverseLayout = isRtl,
+    ) { spreadIdx ->
+        val spread = spreads.getOrNull(spreadIdx) ?: return@HorizontalPager
+        ZoomableSpreadPage(
+            first = spread[0],
+            second = spread.getOrNull(1),
+            isRtl = isRtl,
+            onTap = onTapCanvas,
+        )
+    }
+}
+
+@Composable
+private fun ZoomableSpreadPage(
+    first: MediaItem,
+    second: MediaItem?,
+    isRtl: Boolean,
+    onTap: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val scaleAnim = remember(first, second) { Animatable(1f) }
+    val offsetAnim = remember(first, second) { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { containerSize = it }
+            .pointerInput(first, second) {
+                detectTapGestures(
+                    onTap = { onTap() },
+                    onDoubleTap = { tapOffset ->
+                        scope.launch {
+                            if (scaleAnim.value > 1.05f) {
+                                launch { scaleAnim.animateTo(1f, tween(220)) }
+                                launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
+                            } else {
+                                val targetScale = 2.5f
+                                val targetOffset = computeDoubleTapOffset(tapOffset, targetScale, containerSize)
+                                launch { scaleAnim.animateTo(targetScale, tween(220)) }
+                                launch { offsetAnim.animateTo(targetOffset, tween(220)) }
+                            }
+                        }
+                    },
+                )
+            }
+            .pointerInput(first, second) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pointerCount = event.changes.count { it.pressed }
+                        val currentScale = scaleAnim.value
+                        if (pointerCount >= 2 || currentScale > 1.01f) {
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid(useCurrent = true)
+                            val oldOffset = offsetAnim.value
+                            val (newScale, newOffset) = computePinchTransform(
+                                scale = currentScale,
+                                offset = oldOffset,
+                                zoom = zoom,
+                                pan = pan,
+                                centroid = centroid,
+                                container = containerSize,
+                                maxScale = 5f,
+                            )
+                            val atHorizontalEdge = pointerCount == 1 &&
+                                abs(newOffset.x - oldOffset.x) < 0.5f &&
+                                abs(pan.x) > abs(pan.y) * 1.2f
+                            if (pointerCount >= 2 || (!atHorizontalEdge && (abs(zoom - 1f) > 0.004f || pan != Offset.Zero))) {
+                                scope.launch {
+                                    scaleAnim.snapTo(newScale)
+                                    offsetAnim.snapTo(newOffset)
+                                }
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val leftItem = if (isRtl && second != null) second else first
+        val rightItem = if (isRtl && second != null) first else second
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scaleAnim.value
+                    scaleY = scaleAnim.value
+                    translationX = offsetAnim.value.x
+                    translationY = offsetAnim.value.y
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        ) {
+            AsyncImage(
+                model = leftItem.toImageModel(),
+                contentDescription = leftItem.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+            if (rightItem != null) {
+                AsyncImage(
+                    model = rightItem.toImageModel(),
+                    contentDescription = rightItem.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+            }
+        }
+    }
+}
+
 private fun clampZoomOffset(
     raw: Offset,
     scale: Float,
@@ -408,10 +584,11 @@ private fun computePinchTransform(
     pan: Offset,
     centroid: Offset,
     container: IntSize,
+    minScale: Float = 1f,
     maxScale: Float = 5f,
 ): Pair<Float, Offset> {
-    val newScale = (scale * zoom).coerceIn(1f, maxScale)
-    if (newScale <= 1f) return 1f to Offset.Zero
+    val newScale = (scale * zoom).coerceIn(minScale, maxScale)
+    if (newScale <= 1f) return newScale to Offset.Zero
     val center = Offset(container.width / 2f, container.height / 2f)
     val focalShift = if (centroid != Offset.Unspecified) {
         (centroid - center - offset) * (1f - newScale / scale)
@@ -441,7 +618,7 @@ private fun ZoomableImagePage(
                     onTap = { onTap() },
                     onDoubleTap = { tapOffset ->
                         scope.launch {
-                            if (scaleAnim.value > 1.05f) {
+                            if (scaleAnim.value > 1.05f || scaleAnim.value < 0.98f) {
                                 launch { scaleAnim.animateTo(1f, tween(220)) }
                                 launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
                             } else {
@@ -544,7 +721,7 @@ private fun CascadeContent(
                     onTap = { onTapCanvas() },
                     onDoubleTap = { tapOffset ->
                         scope.launch {
-                            if (scaleAnim.value > 1.05f) {
+                            if (scaleAnim.value > 1.05f || scaleAnim.value < 0.98f) {
                                 launch { scaleAnim.animateTo(1f, tween(220)) }
                                 launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
                             } else {
@@ -575,6 +752,7 @@ private fun CascadeContent(
                                 pan = Offset(pan.x, 0f),
                                 centroid = centroid,
                                 container = containerSize,
+                                minScale = 0.5f,
                                 maxScale = 4f,
                             )
                             if (pointerCount >= 2 || abs(pan.x) > 1f) {
@@ -591,13 +769,18 @@ private fun CascadeContent(
                 }
             },
     ) {
+        val currentScale = scaleAnim.value
+        val widthFraction = if (currentScale < 1f) currentScale else 1f
+        val renderScale = if (currentScale >= 1f) currentScale else 1f
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxHeight()
+                .fillMaxWidth(widthFraction)
+                .align(Alignment.Center)
                 .graphicsLayer {
-                    scaleX = scaleAnim.value
-                    scaleY = scaleAnim.value
+                    scaleX = renderScale
+                    scaleY = renderScale
                     translationX = offsetAnim.value.x
                 },
             verticalArrangement = Arrangement.spacedBy(4.dp),

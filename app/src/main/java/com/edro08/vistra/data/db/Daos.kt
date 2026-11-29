@@ -20,7 +20,10 @@ class RootFolderDao(
     suspend fun getAll(): List<RootFolderEntity> = withContext(Dispatchers.IO) {
         val db = dbProvider()
         val list = mutableListOf<RootFolderEntity>()
-        db.rawQuery("SELECT path, displayName, explorationMode, addedAt FROM root_folders ORDER BY addedAt ASC", null).use { c ->
+        db.rawQuery(
+            "SELECT path, displayName, explorationMode, addedAt, isPinned FROM root_folders ORDER BY isPinned DESC, addedAt ASC",
+            null,
+        ).use { c ->
             while (c.moveToNext()) {
                 list.add(c.toRootFolderEntity())
             }
@@ -31,7 +34,7 @@ class RootFolderDao(
     suspend fun getByPath(path: String): RootFolderEntity? = withContext(Dispatchers.IO) {
         val db = dbProvider()
         db.rawQuery(
-            "SELECT path, displayName, explorationMode, addedAt FROM root_folders WHERE path = ? LIMIT 1",
+            "SELECT path, displayName, explorationMode, addedAt, isPinned FROM root_folders WHERE path = ? LIMIT 1",
             arrayOf(path),
         ).use { c ->
             if (c.moveToFirst()) c.toRootFolderEntity() else null
@@ -40,13 +43,23 @@ class RootFolderDao(
 
     suspend fun upsert(entity: RootFolderEntity) {
         withContext(Dispatchers.IO) {
+            val existingPinned = getByPath(entity.path)?.isPinned ?: entity.isPinned
             val cv = ContentValues().apply {
                 put("path", entity.path)
                 put("displayName", entity.displayName)
                 put("explorationMode", entity.explorationMode)
                 put("addedAt", entity.addedAt)
+                put("isPinned", if (existingPinned) 1 else 0)
             }
             dbProvider().insertWithOnConflict("root_folders", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+        changeTick.value++
+    }
+
+    suspend fun updatePinned(path: String, pinned: Boolean) {
+        withContext(Dispatchers.IO) {
+            val cv = ContentValues().apply { put("isPinned", if (pinned) 1 else 0) }
+            dbProvider().update("root_folders", cv, "path = ?", arrayOf(path))
         }
         changeTick.value++
     }
@@ -71,6 +84,7 @@ class RootFolderDao(
         displayName = getString(1),
         explorationMode = getString(2),
         addedAt = getLong(3),
+        isPinned = getInt(4) != 0,
     )
 }
 
@@ -101,6 +115,10 @@ class MediaCollectionDao(
         withContext(Dispatchers.IO) {
             queryList("SELECT * FROM media_collections WHERE path = ? LIMIT 1", arrayOf(path)).firstOrNull()
         }
+    }
+
+    suspend fun getByPath(path: String): MediaCollectionEntity? = withContext(Dispatchers.IO) {
+        queryList("SELECT * FROM media_collections WHERE path = ? LIMIT 1", arrayOf(path)).firstOrNull()
     }
 
     suspend fun getByRootPath(rootPath: String): List<MediaCollectionEntity> = withContext(Dispatchers.IO) {
@@ -193,6 +211,30 @@ class MediaCollectionDao(
 class CbzProgressDao(
     private val dbProvider: () -> SQLiteDatabase,
 ) {
+    private val changeTick = MutableStateFlow(0)
+
+    fun observeRecent(limit: Int): Flow<List<CbzProgressEntity>> = changeTick.map {
+        withContext(Dispatchers.IO) {
+            val list = mutableListOf<CbzProgressEntity>()
+            dbProvider().rawQuery(
+                "SELECT cbzPath, lastPageIndex, totalPages, updatedAt FROM cbz_progress ORDER BY updatedAt DESC LIMIT ?",
+                arrayOf(limit.toString()),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    list.add(
+                        CbzProgressEntity(
+                            cbzPath = c.getString(0),
+                            lastPageIndex = c.getInt(1),
+                            totalPages = c.getInt(2),
+                            updatedAt = c.getLong(3),
+                        ),
+                    )
+                }
+            }
+            list
+        }
+    }
+
     suspend fun getByPath(cbzPath: String): CbzProgressEntity? = withContext(Dispatchers.IO) {
         dbProvider().rawQuery(
             "SELECT cbzPath, lastPageIndex, totalPages, updatedAt FROM cbz_progress WHERE cbzPath = ? LIMIT 1",
@@ -220,6 +262,55 @@ class CbzProgressDao(
                 put("updatedAt", entity.updatedAt)
             }
             dbProvider().insertWithOnConflict("cbz_progress", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+        changeTick.value++
+    }
+
+    suspend fun deleteByPath(cbzPath: String) {
+        withContext(Dispatchers.IO) {
+            dbProvider().delete("cbz_progress", "cbzPath = ?", arrayOf(cbzPath))
+        }
+        changeTick.value++
+    }
+
+    suspend fun clearAll() {
+        withContext(Dispatchers.IO) {
+            dbProvider().delete("cbz_progress", null, null)
+        }
+        changeTick.value++
+    }
+}
+
+class ViewerPreferencesDao(
+    private val dbProvider: () -> SQLiteDatabase,
+) {
+    suspend fun getByPath(targetPath: String): ViewerWorkPreferencesEntity? = withContext(Dispatchers.IO) {
+        dbProvider().rawQuery(
+            "SELECT targetPath, viewerMode, isRtl, updatedAt FROM viewer_preferences WHERE targetPath = ? LIMIT 1",
+            arrayOf(targetPath),
+        ).use { c ->
+            if (c.moveToFirst()) {
+                ViewerWorkPreferencesEntity(
+                    targetPath = c.getString(0),
+                    viewerMode = c.getString(1),
+                    isRtl = c.getInt(2) != 0,
+                    updatedAt = c.getLong(3),
+                )
+            } else {
+                null
+            }
+        }
+    }
+
+    suspend fun upsert(entity: ViewerWorkPreferencesEntity) {
+        withContext(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                put("targetPath", entity.targetPath)
+                put("viewerMode", entity.viewerMode)
+                put("isRtl", if (entity.isRtl) 1 else 0)
+                put("updatedAt", entity.updatedAt)
+            }
+            dbProvider().insertWithOnConflict("viewer_preferences", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
         }
     }
 }

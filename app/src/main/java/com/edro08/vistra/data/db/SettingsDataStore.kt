@@ -20,6 +20,7 @@ class SettingsDataStore(private val context: Context) {
     private val defaultViewerKey = stringPreferencesKey("default_viewer_mode")
     private val cacheCapBytesKey = longPreferencesKey("cache_cap_bytes")
     private val showHiddenFilesKey = booleanPreferencesKey("show_hidden_files")
+    private val biometricLockKey = booleanPreferencesKey("biometric_lock_enabled")
 
     val settingsFlow: Flow<AppSettings> = context.vistraSettingsDataStore.data.map { prefs ->
         val exp = prefs[defaultExplorationKey]?.let { raw ->
@@ -32,11 +33,13 @@ class SettingsDataStore(private val context: Context) {
 
         val cap = prefs[cacheCapBytesKey] ?: AppSettings.DEFAULT_CACHE_CAP_BYTES
         val showHidden = prefs[showHiddenFilesKey] ?: true
+        val biometricLock = prefs[biometricLockKey] ?: false
         AppSettings(
             defaultExplorationMode = exp,
             defaultViewerMode = viewer,
             cacheCapBytes = cap,
             showHiddenFiles = showHidden,
+            biometricLockEnabled = biometricLock,
         )
     }
 
@@ -61,6 +64,12 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setShowHiddenFiles(show: Boolean) {
         context.vistraSettingsDataStore.edit { prefs ->
             prefs[showHiddenFilesKey] = show
+        }
+    }
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean) {
+        context.vistraSettingsDataStore.edit { prefs ->
+            prefs[biometricLockKey] = enabled
         }
     }
 }

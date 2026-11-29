@@ -40,6 +40,10 @@ class SettingsRepositoryImpl(
         settingsDataStore.setShowHiddenFiles(show)
     }
 
+    override suspend fun setBiometricLockEnabled(enabled: Boolean) {
+        settingsDataStore.setBiometricLockEnabled(enabled)
+    }
+
     override suspend fun getCacheUsageBytes(): Long = withContext(Dispatchers.IO) {
         val imageCacheDir = File(context.cacheDir, VistraImageLoaderFactory.IMAGE_CACHE_DIR)
         val shareStagingDir = File(context.cacheDir, ZipFileCbzReader.SHARE_STAGING_DIR)

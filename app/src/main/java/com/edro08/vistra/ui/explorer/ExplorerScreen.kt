@@ -52,7 +52,7 @@ import com.edro08.vistra.ui.components.DensePhotoGrid
 import com.edro08.vistra.ui.components.SortOrderSheet
 import com.edro08.vistra.ui.components.VistraCircleIconButton
 import com.edro08.vistra.ui.components.VistraTopBar
-import com.edro08.vistra.ui.components.toImageModel
+import com.edro08.vistra.ui.components.toThumbnailModel
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
 
@@ -288,7 +288,7 @@ private fun StructuredContent(
                         .clickable { onOpenImage(index) },
                 ) {
                     AsyncImage(
-                        model = img.toImageModel(),
+                        model = img.toThumbnailModel(),
                         contentDescription = img.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),

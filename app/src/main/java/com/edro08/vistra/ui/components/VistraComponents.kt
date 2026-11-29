@@ -57,6 +57,7 @@ import com.edro08.vistra.R
 import com.edro08.vistra.domain.model.CbzPageKey
 import com.edro08.vistra.domain.model.CollectionType
 import com.edro08.vistra.domain.model.CoverSource
+import com.edro08.vistra.domain.model.LooseThumbnailKey
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.SortOrder
@@ -65,12 +66,17 @@ import com.edro08.vistra.ui.theme.VistraDimens
 import java.io.File
 
 fun CoverSource.toImageModel(): Any = when (this) {
-    is CoverSource.FileCover -> File(filePath)
+    is CoverSource.FileCover -> LooseThumbnailKey(filePath, File(filePath).lastModified())
     is CoverSource.CbzCover -> CbzPageKey(cbzPath, entryName, lastModified)
 }
 
 fun MediaItem.toImageModel(): Any = when (this) {
     is MediaItem.ImageFile -> File(path)
+    is MediaItem.CbzPage -> CbzPageKey(cbzPath, entryName, lastModified)
+}
+
+fun MediaItem.toThumbnailModel(): Any = when (this) {
+    is MediaItem.ImageFile -> LooseThumbnailKey(path, lastModified)
     is MediaItem.CbzPage -> CbzPageKey(cbzPath, entryName, lastModified)
 }
 
@@ -333,7 +339,7 @@ fun DensePhotoGrid(
                     .clickable { onItemClick(index) },
             ) {
                 AsyncImage(
-                    model = item.toImageModel(),
+                    model = item.toThumbnailModel(),
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

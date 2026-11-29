@@ -15,6 +15,7 @@ enum class SortOrder {
 enum class ViewerMode {
     PAGER,
     CASCADE,
+    DOUBLE_PAGE,
 }
 
 enum class CollectionType {
@@ -27,6 +28,7 @@ data class RootFolder(
     val displayName: String,
     val explorationMode: ExplorationMode,
     val addedAt: Long,
+    val isPinned: Boolean = false,
 )
 
 data class CbzPageKey(
@@ -36,6 +38,19 @@ data class CbzPageKey(
 ) {
     fun cacheKey(): String = "cbz::$cbzPath::$lastModified::$entryName"
 }
+
+data class LooseThumbnailKey(
+    val filePath: String,
+    val lastModified: Long,
+) {
+    fun cacheKey(): String = "thumb::$filePath::$lastModified"
+}
+
+data class ScanProgress(
+    val isScanning: Boolean = false,
+    val currentFolderName: String = "",
+    val scannedItems: Int = 0,
+)
 
 sealed interface CoverSource {
     data class FileCover(val filePath: String) : CoverSource
@@ -100,11 +115,24 @@ data class MediaMetadata(
     val currentPage: Int? = null,
 )
 
+data class ViewerWorkPreferences(
+    val viewerMode: ViewerMode,
+    val isRtl: Boolean,
+)
+
+data class RecentItem(
+    val collection: MediaCollection,
+    val lastPageIndex: Int,
+    val totalPages: Int,
+    val updatedAt: Long,
+)
+
 data class AppSettings(
     val defaultExplorationMode: ExplorationMode = ExplorationMode.STRUCTURED,
     val defaultViewerMode: ViewerMode = ViewerMode.PAGER,
     val cacheCapBytes: Long = DEFAULT_CACHE_CAP_BYTES,
     val showHiddenFiles: Boolean = true,
+    val biometricLockEnabled: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_CACHE_CAP_BYTES: Long = 512L * 1024L * 1024L

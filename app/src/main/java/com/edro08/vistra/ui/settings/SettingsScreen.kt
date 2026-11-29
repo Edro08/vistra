@@ -158,8 +158,18 @@ fun SettingsScreen(
                             trackColor = VistraColors.SurfaceMuted,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
+                        val folder = state.scanProgress.currentFolderName
+                        val count = state.scanProgress.scannedItems
+                        val label = when {
+                            folder.isNotBlank() && count > 0 ->
+                                "Indexando $folder · ${com.edro08.vistra.ui.components.formatElementCount(count)}"
+                            folder.isNotBlank() ->
+                                "Indexando $folder..."
+                            else ->
+                                "Indexando carpetas en segundo plano..."
+                        }
                         Text(
-                            text = "Indexando carpetas en segundo plano...",
+                            text = label,
                             style = MaterialTheme.typography.bodySmall,
                             color = VistraColors.TextSecondary,
                         )
@@ -372,6 +382,39 @@ fun SettingsScreen(
                             options = caps,
                             selected = state.settings.cacheCapBytes,
                             onSelect = viewModel::setCacheCapBytes,
+                        )
+                    }
+                }
+
+                // Privacy card (Biometric Lock)
+                SettingsSectionCard(title = "Privacidad") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Bloqueo biométrico",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = VistraColors.TextPrimary,
+                            )
+                            Text(
+                                text = "Pedir huella o PIN al abrir la app",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VistraColors.TextMuted,
+                            )
+                        }
+                        Switch(
+                            checked = state.settings.biometricLockEnabled,
+                            onCheckedChange = viewModel::setBiometricLockEnabled,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = VistraColors.TextOnAccent,
+                                checkedTrackColor = VistraColors.AccentPrimary,
+                                uncheckedThumbColor = VistraColors.TextSecondary,
+                                uncheckedTrackColor = VistraColors.SurfaceMuted,
+                                uncheckedBorderColor = VistraColors.GlassBorder,
+                            ),
                         )
                     }
                 }

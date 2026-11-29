@@ -6,15 +6,17 @@ import android.database.sqlite.SQLiteOpenHelper
 
 class VistraDatabase private constructor(
     context: Context,
-) : SQLiteOpenHelper(context.applicationContext, "vistra.db", null, 1) {
+) : SQLiteOpenHelper(context.applicationContext, "vistra.db", null, 3) {
 
     private val rootDao = RootFolderDao { writableDatabase }
     private val collectionDao = MediaCollectionDao { writableDatabase }
     private val progressDao = CbzProgressDao { writableDatabase }
+    private val viewerPrefsDao = ViewerPreferencesDao { writableDatabase }
 
     fun rootFolderDao(): RootFolderDao = rootDao
     fun mediaCollectionDao(): MediaCollectionDao = collectionDao
     fun cbzProgressDao(): CbzProgressDao = progressDao
+    fun viewerPreferencesDao(): ViewerPreferencesDao = viewerPrefsDao
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -23,7 +25,8 @@ class VistraDatabase private constructor(
                 path TEXT PRIMARY KEY NOT NULL,
                 displayName TEXT NOT NULL,
                 explorationMode TEXT NOT NULL,
-                addedAt INTEGER NOT NULL
+                addedAt INTEGER NOT NULL,
+                isPinned INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -59,9 +62,30 @@ class VistraDatabase private constructor(
             )
             """.trimIndent(),
         )
+        createViewerPreferencesTable(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            createViewerPreferencesTable(db)
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE root_folders ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    private fun createViewerPreferencesTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS viewer_preferences (
+                targetPath TEXT PRIMARY KEY NOT NULL,
+                viewerMode TEXT NOT NULL,
+                isRtl INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+    }
 
     companion object {
         fun create(context: Context): VistraDatabase = VistraDatabase(context)

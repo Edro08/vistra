@@ -3,7 +3,9 @@ package com.edro08.vistra.ui.library
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
+import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.domain.model.RootFolder
+import com.edro08.vistra.domain.model.ScanProgress
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.repository.SettingsRepository
@@ -27,6 +29,7 @@ data class LibrarySection(
     val rootCollection: MediaCollection,
     val childCollections: List<MediaCollection> = emptyList(),
     val previewImages: List<MediaItem.ImageFile> = emptyList(),
+    val isPinned: Boolean = false,
 )
 
 data class LibraryUiState(
@@ -34,10 +37,12 @@ data class LibraryUiState(
     val rootFolders: List<RootFolder> = emptyList(),
     val collections: List<MediaCollection> = emptyList(),
     val sections: List<LibrarySection> = emptyList(),
+    val recentItems: List<RecentItem> = emptyList(),
     val sortOrder: SortOrder = SortOrder.NAME_ASC,
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
     val isScanning: Boolean = false,
+    val scanProgress: ScanProgress = ScanProgress(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -96,6 +101,8 @@ class LibraryViewModel(
         isSearchActive,
         libraryRepository.observeScanningState(),
         settingsFlow,
+        libraryRepository.observeRecentItems(limit = 10),
+        libraryRepository.observeScanProgress(),
     ) { values ->
         val perm = values[0] as Boolean
         @Suppress("UNCHECKED_CAST")
@@ -109,6 +116,15 @@ class LibraryViewModel(
         val searchOpen = values[6] as Boolean
         val scanning = values[7] as Boolean
         val settings = values[8] as AppSettings
+        @Suppress("UNCHECKED_CAST")
+        val allRecents = values[9] as List<RecentItem>
+        val progress = values[10] as ScanProgress
+
+        val visibleRecents = if (settings.showHiddenFiles) {
+            allRecents
+        } else {
+            allRecents.filterNot { it.collection.isHiddenDot || it.collection.hasNomedia }
+        }
 
         val visibleCollections = if (settings.showHiddenFiles) {
             allCollections
@@ -116,21 +132,28 @@ class LibraryViewModel(
             allCollections.filterNot { it.isHiddenDot || it.hasNomedia }
         }
 
-        val visibleSections = if (settings.showHiddenFiles) {
-            allSections
-        } else {
-            allSections.mapNotNull { section ->
-                if (section.rootCollection.isHiddenDot || section.rootCollection.hasNomedia) {
-                    null
+        val pinnedPaths = roots.filter { it.isPinned }.map { it.path }.toSet()
+
+        val visibleSections = allSections
+            .let { list ->
+                if (settings.showHiddenFiles) {
+                    list
                 } else {
-                    section.copy(
-                        childCollections = section.childCollections.filterNot {
-                            it.isHiddenDot || it.hasNomedia
-                        },
-                    )
+                    list.mapNotNull { section ->
+                        if (section.rootCollection.isHiddenDot || section.rootCollection.hasNomedia) {
+                            null
+                        } else {
+                            section.copy(
+                                childCollections = section.childCollections.filterNot {
+                                    it.isHiddenDot || it.hasNomedia
+                                },
+                            )
+                        }
+                    }
                 }
             }
-        }
+            .map { section -> section.copy(isPinned = section.rootCollection.path in pinnedPaths) }
+            .sortedByDescending { it.isPinned }
 
         val filteredCollections = if (query.isBlank()) {
             visibleCollections
@@ -165,10 +188,12 @@ class LibraryViewModel(
             rootFolders = roots,
             collections = filteredCollections,
             sections = filteredSections,
+            recentItems = visibleRecents,
             sortOrder = order,
             searchQuery = query,
             isSearchActive = searchOpen,
             isScanning = scanning,
+            scanProgress = progress,
         )
     }.stateIn(
         scope = scope,
@@ -204,6 +229,24 @@ class LibraryViewModel(
     fun refreshAll(forceFullScan: Boolean = false) {
         scope.launch {
             libraryRepository.refreshAll(forceFullScan)
+        }
+    }
+
+    fun removeRecentItem(path: String) {
+        scope.launch {
+            libraryRepository.removeRecentItem(path)
+        }
+    }
+
+    fun clearRecentItems() {
+        scope.launch {
+            libraryRepository.clearRecentItems()
+        }
+    }
+
+    fun togglePinRoot(rootPath: String, currentlyPinned: Boolean) {
+        scope.launch {
+            libraryRepository.setRootPinned(rootPath, !currentlyPinned)
         }
     }
 
