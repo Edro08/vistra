@@ -103,12 +103,29 @@ class MainActivity : ComponentActivity() {
         setContent {
             VistraTheme {
                 var isUnlocked by remember { mutableStateOf(!lockInitially) }
+                var authError by remember { mutableStateOf<String?>(null) }
                 if (!isUnlocked) {
                     LaunchedEffect(Unit) {
-                        promptBiometricUnlock(onSuccess = { isUnlocked = true })
+                        promptBiometricUnlock(
+                            onSuccess = {
+                                authError = null
+                                isUnlocked = true
+                            },
+                            onError = { msg -> authError = msg },
+                        )
                     }
                     BiometricLockGate(
-                        onUnlockClick = { promptBiometricUnlock(onSuccess = { isUnlocked = true }) },
+                        errorMessage = authError,
+                        onUnlockClick = {
+                            authError = null
+                            promptBiometricUnlock(
+                                onSuccess = {
+                                    authError = null
+                                    isUnlocked = true
+                                },
+                                onError = { msg -> authError = msg },
+                            )
+                        },
                     )
                 } else {
                     VistraApp(
@@ -130,7 +147,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun promptBiometricUnlock(onSuccess: () -> Unit) {
+    private fun promptBiometricUnlock(
+        onSuccess: () -> Unit,
+        onError: (String?) -> Unit,
+    ) {
         val manager = getSystemService(BiometricManager::class.java)
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -138,20 +158,32 @@ class MainActivity : ComponentActivity() {
             onSuccess()
             return
         }
-        val prompt = BiometricPrompt.Builder(this)
-            .setTitle("Vistra")
-            .setSubtitle("Desbloquea para ver tu biblioteca")
-            .setAllowedAuthenticators(authenticators)
-            .build()
-        prompt.authenticate(
-            CancellationSignal(),
-            mainExecutor,
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onSuccess()
-                }
-            },
-        )
+        runCatching {
+            val prompt = BiometricPrompt.Builder(this)
+                .setTitle("Vistra")
+                .setSubtitle("Desbloquea para ver tu biblioteca")
+                .setAllowedAuthenticators(authenticators)
+                .build()
+            prompt.authenticate(
+                CancellationSignal(),
+                mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                        onSuccess()
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED &&
+                            errorCode != BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                        ) {
+                            onError(errString?.toString())
+                        }
+                    }
+                },
+            )
+        }.onFailure { err ->
+            onError(err.localizedMessage ?: "No se pudo iniciar la autenticación")
+        }
     }
 
     private suspend fun stageOrResolveExternalUri(uri: Uri): Pair<String, Boolean>? =
@@ -192,6 +224,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun BiometricLockGate(
+    errorMessage: String?,
     onUnlockClick: () -> Unit,
 ) {
     Column(
@@ -213,6 +246,14 @@ private fun BiometricLockGate(
             text = "Vistra bloqueada",
             style = MaterialTheme.typography.headlineSmall,
         )
+        if (!errorMessage.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = VistraColors.TextSecondary,
+            )
+        }
         Spacer(modifier = Modifier.height(24.dp))
         Button(
             onClick = onUnlockClick,
