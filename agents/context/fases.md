@@ -38,3 +38,15 @@
   - [x] Biblioteca reorganizada en secciones con carrusel horizontal (`Ver más ›`), alineación de cuadrículas y eliminación de `.statusBarsPadding()` duplicado.
   - [x] Integración de `GeistPixel-Square` + `GeistMono`, rutas limpias (`formatDisplayPath`), controles **Estilo 4 (`6dp`/`8dp`)**, ícono `Tune`, barra compacta en Visor y Adaptive Icon en `mipmap-anydpi-v26`.
   - [x] Configuración de R8 (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`) y generación de `app-release.apk`.
+
+## ⚪ Fases planificadas (v2)
+- **Fase 5 — Lectura Avanzada (v2.1)**:
+  - [ ] Franja **"Recientes"** en Biblioteca con botón `Limpiar` y descarte individual `×` (usando `cbz_progress`).
+  - [ ] Preferencias de visor recordadas por obra (`Paginado` / `Cascada` / `Manga RTL`) y modo **doble página** en horizontal/tablet.
+- **Fase 6 — Rendimiento y Escala 75k+ (v2.2)**:
+  - [ ] Caché de miniaturas en disco para fotos sueltas pesadas.
+  - [ ] Progreso detallado de indexación (carpeta activa y conteo de archivos en curso).
+- **Fase 7 — Comodidad y Privacidad (v2.3)**:
+  - [ ] Fijar favoritos arriba en Biblioteca.
+  - [ ] Bloqueo biométrico opcional (acceso a la app o al mostrar archivos ocultos).
+  - [ ] Apertura directa desde gestores externos (`ACTION_VIEW` para imágenes y `.cbz`).

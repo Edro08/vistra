@@ -55,14 +55,101 @@
     </header>
 
     <main class="vistra-main">
-      <!-- SUB-STATE 1: DEFAULT (ROOT FOLDERS AS HORIZONTAL CAROUSEL SECTIONS) -->
+      <!-- SUB-STATE 1: DEFAULT (CONTINUE READING + PINNED ROOTS CAROUSEL SECTIONS) -->
       <section data-state-view="default" data-state-label="1. Biblioteca (Carrusel)">
         <div class="library-sections">
-          <!-- Root Section 1 -->
+          <!-- Vistra v2: Compact Recientes Strip -->
+          <div class="library-section">
+            <div class="library-section-header">
+              <div class="library-section-title-link">
+                <h2 class="library-section-title">Recientes</h2>
+              </div>
+              <button
+                type="button"
+                class="continue-clear-btn"
+                title="Limpiar recientes"
+              >
+                Limpiar
+              </button>
+            </div>
+            <div class="continue-strip">
+              <div class="continue-card">
+                <a class="continue-card-link" href="03-visor.html">
+                  <div class="continue-cover">
+                    <div class="album-cover-art art-4">
+                      <span class="album-badge">CBZ</span>
+                    </div>
+                    <div class="continue-progress-track">
+                      <div class="continue-progress-fill" style="width: 11%"></div>
+                    </div>
+                  </div>
+                  <div class="album-name">Cap_012.cbz</div>
+                  <div class="album-count">Pág. 15 / 142</div>
+                </a>
+                <button
+                  type="button"
+                  class="continue-dismiss"
+                  title="Quitar de Recientes"
+                  aria-label="Quitar Cap_012.cbz"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div class="continue-card">
+                <a class="continue-card-link" href="03-visor.html">
+                  <div class="continue-cover">
+                    <div class="album-cover-art art-8">
+                      <span class="album-badge">CBZ</span>
+                    </div>
+                    <div class="continue-progress-track">
+                      <div class="continue-progress-fill" style="width: 44%"></div>
+                    </div>
+                  </div>
+                  <div class="album-name">Artbook_Vol2.cbz</div>
+                  <div class="album-count">Pág. 28 / 64</div>
+                </a>
+                <button
+                  type="button"
+                  class="continue-dismiss"
+                  title="Quitar de Recientes"
+                  aria-label="Quitar Artbook_Vol2.cbz"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div class="continue-card">
+                <a class="continue-card-link" href="03-visor.html">
+                  <div class="continue-cover">
+                    <div class="album-cover-art art-7">
+                      <span class="album-badge">CBZ</span>
+                    </div>
+                    <div class="continue-progress-track">
+                      <div class="continue-progress-fill" style="width: 25%"></div>
+                    </div>
+                  </div>
+                  <div class="album-name">Especial_01.cbz</div>
+                  <div class="album-count">Pág. 9 / 36</div>
+                </a>
+                <button
+                  type="button"
+                  class="continue-dismiss"
+                  title="Quitar de Recientes"
+                  aria-label="Quitar Especial_01.cbz"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Root Section 1 (Pinned Favorite) -->
           <div class="library-section">
             <div class="library-section-header">
               <a class="library-section-title-link" href="02-explorador.html">
                 <h2 class="library-section-title">Vistra</h2>
+                <span class="pin-badge">★ Fijada</span>
                 <span class="library-section-count">683 elementos</span>
               </a>
               <a class="library-see-more" href="02-explorador.html">Ver más ›</a>
@@ -116,11 +203,12 @@
             </div>
           </div>
 
-          <!-- Root Section 2 -->
+          <!-- Root Section 2 (Pinned Favorite) -->
           <div class="library-section">
             <div class="library-section-header">
               <a class="library-section-title-link" href="02-explorador.html">
                 <h2 class="library-section-title">.Extras</h2>
+                <span class="pin-badge">★ Fijada</span>
                 <span class="library-section-count">48 elementos</span>
               </a>
               <a class="library-see-more" href="02-explorador.html">Ver más ›</a>
@@ -345,7 +433,7 @@
         </div>
       </section>
 
-      <!-- SUB-STATE 6: CENTERED INDEXING LOADING STATE -->
+      <!-- SUB-STATE 6: CENTERED INDEXING LOADING STATE WITH DETAILED PROGRESS -->
       <section data-state-view="loading" data-state-label="6. Indexando">
         <div class="state-panel" style="margin-top: 72px; text-align: center; align-items: center">
           <div
@@ -353,7 +441,10 @@
             aria-hidden="true"
           ></div>
           <h2 style="font-family: var(--font-display); margin: 0">Indexando carpetas...</h2>
-          <p class="muted" style="margin: 6px 0 0; font-size: 12px">
+          <p style="margin: 8px 0 0; font-size: 13px; color: var(--text-secondary)">
+            Indexando .Extras · 24,300 archivos
+          </p>
+          <p class="muted" style="margin: 4px 0 0; font-size: 11px">
             Escaneando carpetas reales y archivos .cbz en segundo plano.
           </p>
         </div>

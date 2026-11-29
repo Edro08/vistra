@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -408,10 +409,11 @@ private fun computePinchTransform(
     pan: Offset,
     centroid: Offset,
     container: IntSize,
+    minScale: Float = 1f,
     maxScale: Float = 5f,
 ): Pair<Float, Offset> {
-    val newScale = (scale * zoom).coerceIn(1f, maxScale)
-    if (newScale <= 1f) return 1f to Offset.Zero
+    val newScale = (scale * zoom).coerceIn(minScale, maxScale)
+    if (newScale <= 1f) return newScale to Offset.Zero
     val center = Offset(container.width / 2f, container.height / 2f)
     val focalShift = if (centroid != Offset.Unspecified) {
         (centroid - center - offset) * (1f - newScale / scale)
@@ -441,7 +443,7 @@ private fun ZoomableImagePage(
                     onTap = { onTap() },
                     onDoubleTap = { tapOffset ->
                         scope.launch {
-                            if (scaleAnim.value > 1.05f) {
+                            if (scaleAnim.value > 1.05f || scaleAnim.value < 0.98f) {
                                 launch { scaleAnim.animateTo(1f, tween(220)) }
                                 launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
                             } else {
@@ -544,7 +546,7 @@ private fun CascadeContent(
                     onTap = { onTapCanvas() },
                     onDoubleTap = { tapOffset ->
                         scope.launch {
-                            if (scaleAnim.value > 1.05f) {
+                            if (scaleAnim.value > 1.05f || scaleAnim.value < 0.98f) {
                                 launch { scaleAnim.animateTo(1f, tween(220)) }
                                 launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
                             } else {
@@ -575,6 +577,7 @@ private fun CascadeContent(
                                 pan = Offset(pan.x, 0f),
                                 centroid = centroid,
                                 container = containerSize,
+                                minScale = 0.5f,
                                 maxScale = 4f,
                             )
                             if (pointerCount >= 2 || abs(pan.x) > 1f) {
@@ -591,13 +594,18 @@ private fun CascadeContent(
                 }
             },
     ) {
+        val currentScale = scaleAnim.value
+        val widthFraction = if (currentScale < 1f) currentScale else 1f
+        val renderScale = if (currentScale >= 1f) currentScale else 1f
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxHeight()
+                .fillMaxWidth(widthFraction)
+                .align(Alignment.Center)
                 .graphicsLayer {
-                    scaleX = scaleAnim.value
-                    scaleY = scaleAnim.value
+                    scaleX = renderScale
+                    scaleY = renderScale
                     translationX = offsetAnim.value.x
                 },
             verticalArrangement = Arrangement.spacedBy(4.dp),

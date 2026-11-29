@@ -25,12 +25,18 @@
           ←
         </a>
 
-        <div class="viewer-title-pill">
+        <button
+          type="button"
+          class="viewer-title-pill"
+          style="color: inherit; cursor: pointer"
+          data-set-state="go-to-page"
+          title="Ir a página"
+        >
           <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
             Cap_012.cbz
           </span>
-          <span class="muted" style="font-size: 12px; flex-shrink: 0">15 / 142</span>
-        </div>
+          <span class="muted" style="font-size: 12px; flex-shrink: 0">15 / 142 ▾</span>
+        </button>
       </div>
 
       <div class="viewer-stage" data-set-state="immersive" title="Toca para ocultar controles">
@@ -47,7 +53,7 @@
                 Página 15
               </div>
               <p class="muted" style="font-size: 12px; margin-top: 8px">
-                Toca la imagen para alternar el modo inmersivo sin controles. Pellizca o haz doble toque para zoom.
+                Toca la imagen para alternar el modo inmersivo sin controles. Pellizca o haz doble toque para zoom (1x–5x).
               </p>
             </div>
             <div class="row" style="font-size: 11px; color: var(--text-muted)">
@@ -59,6 +65,28 @@
       </div>
 
       <div class="viewer-overlay-bottom" role="toolbar" aria-label="Controles del visor">
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="double-page"
+          title="Cambiar a doble página"
+          aria-label="Cambiar a doble página"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="5" width="8" height="14" rx="1"></rect>
+            <rect x="13" y="5" width="8" height="14" rx="1"></rect>
+          </svg>
+        </button>
         <button
           type="button"
           class="viewer-pill-icon-btn"
@@ -80,6 +108,15 @@
             <rect x="6" y="3" width="12" height="7" rx="1.5"></rect>
             <rect x="6" y="14" width="12" height="7" rx="1.5"></rect>
           </svg>
+        </button>
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          title="Lectura Manga RTL (⇄)"
+          aria-label="Lectura Manga RTL"
+          style="font-size: 15px; font-weight: 700"
+        >
+          ⇄
         </button>
         <button
           type="button"
@@ -167,10 +204,16 @@
     >
       <div class="viewer-overlay-top">
         <a class="icon-circle-btn" href="02-explorador.html" aria-label="Volver">←</a>
-        <div class="viewer-title-pill">
+        <button
+          type="button"
+          class="viewer-title-pill"
+          style="color: inherit; cursor: pointer"
+          data-set-state="go-to-page"
+          title="Ir a página"
+        >
           <span>Cap_012.cbz</span>
-          <span class="muted" style="font-size: 12px">15 / 142 · Cascada</span>
-        </div>
+          <span class="muted" style="font-size: 12px">15 / 142 · Cascada ▾</span>
+        </button>
       </div>
 
       <div style="flex: 1; overflow-y: auto; padding: 64px 14px 86px; display: flex; flex-direction: column; gap: 6px;">
@@ -262,11 +305,202 @@
       </div>
     </section>
 
-    <!-- SUB-STATE 4: DETAILS BOTTOM SHEET -->
+    <!-- SUB-STATE 4: DOUBLE-PAGE SPREAD MODE (VISTRA V2) -->
+    <section
+      data-state-view="double-page"
+      data-state-label="4. Doble página"
+      style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; background: #000000;"
+    >
+      <div class="viewer-overlay-top">
+        <a class="icon-circle-btn" href="02-explorador.html" aria-label="Volver">←</a>
+        <button
+          type="button"
+          class="viewer-title-pill"
+          style="color: inherit; cursor: pointer"
+          data-set-state="go-to-page"
+        >
+          <span>Cap_012.cbz</span>
+          <span class="muted" style="font-size: 12px">14–15 / 142 · RTL ⇄</span>
+        </button>
+      </div>
+
+      <div class="viewer-stage" data-set-state="immersive">
+        <div class="viewer-artwork" style="padding: 12px">
+          <div class="double-page-spread">
+            <div class="double-page-sheet">
+              <span class="badge" style="align-self: flex-start; background: rgba(0,0,0,0.45); color: #e4e4e7">
+                15.jpg
+              </span>
+              <div style="text-align: center; font-weight: 700; font-size: 16px">Pág. 15</div>
+              <span class="muted" style="font-size: 10px">Izquierda (RTL)</span>
+            </div>
+            <div class="double-page-sheet" style="background: linear-gradient(155deg, #162436, #1d3557)">
+              <span class="badge" style="align-self: flex-start; background: rgba(0,0,0,0.45); color: #e4e4e7">
+                14.jpg
+              </span>
+              <div style="text-align: center; font-weight: 700; font-size: 16px">Pág. 14</div>
+              <span class="muted" style="font-size: 10px">Derecha (RTL)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="viewer-overlay-bottom" role="toolbar" aria-label="Controles del visor">
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="default"
+          title="Cambiar a paginado simple"
+          aria-label="Cambiar a paginado simple"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <path d="M9 12h6"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="cascade"
+          title="Cambiar a modo cascada vertical"
+          aria-label="Cambiar a modo cascada vertical"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="6" y="3" width="12" height="7" rx="1.5"></rect>
+            <rect x="6" y="14" width="12" height="7" rx="1.5"></rect>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          style="color: #60a5fa; font-size: 15px; font-weight: 700"
+          title="Lectura Manga RTL activa (⇄)"
+          aria-label="Lectura Manga RTL activa"
+        >
+          ⇄
+        </button>
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="details"
+          title="Detalles"
+          aria-label="Detalles"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 16v-4"></path>
+            <path d="M12 8h.01"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="share"
+          title="Compartir"
+          aria-label="Compartir"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- SUB-STATE 5: GO TO PAGE SLIDER SHEET (VISTRA V2) -->
+    <div
+      class="mockup-overlay"
+      data-state-view="go-to-page"
+      data-state-label="5. Ir a página (Sheet)"
+      data-state-overlay="true"
+    >
+      <div class="vistra-sheet">
+        <div class="mockup-sheet-handle"></div>
+        <div class="row">
+          <strong>Ir a página</strong>
+          <button
+            type="button"
+            class="icon-circle-btn"
+            style="width: 30px; height: 30px; font-size: 13px"
+            data-set-state="default"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="row">
+          <span class="muted" style="font-size: 12px">Cap_012.cbz</span>
+          <strong style="color: #60a5fa; font-size: 14px">Página 15 / 142</strong>
+        </div>
+        <input
+          type="range"
+          min="1"
+          max="142"
+          value="15"
+          aria-label="Seleccionar página"
+          style="width: 100%; accent-color: #3b82f6"
+        />
+        <div class="row" style="font-size: 11px; color: var(--text-muted)">
+          <span>1</span>
+          <span>71</span>
+          <span>142</span>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary"
+          style="width: 100%; border-radius: 8px"
+          data-set-state="default"
+        >
+          Saltar a página 15
+        </button>
+      </div>
+    </div>
+
+    <!-- SUB-STATE 6: DETAILS BOTTOM SHEET -->
     <div
       class="mockup-overlay"
       data-state-view="details"
-      data-state-label="4. Detalles (Sheet)"
+      data-state-label="6. Detalles (Sheet)"
       data-state-overlay="true"
     >
       <div class="vistra-sheet">
@@ -314,11 +548,11 @@
       </div>
     </div>
 
-    <!-- SUB-STATE 5: NATIVE ANDROID SHARE SHEET -->
+    <!-- SUB-STATE 7: NATIVE ANDROID SHARE SHEET -->
     <div
       class="mockup-overlay"
       data-state-view="share"
-      data-state-label="5. Compartir (Android)"
+      data-state-label="7. Compartir (Android)"
       data-state-overlay="true"
     >
       <div class="vistra-sheet">
