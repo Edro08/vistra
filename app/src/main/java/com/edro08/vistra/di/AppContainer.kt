@@ -42,6 +42,7 @@ class AppContainer(context: Context) {
             rootFolderDao = database.rootFolderDao(),
             mediaCollectionDao = database.mediaCollectionDao(),
             cbzProgressDao = database.cbzProgressDao(),
+            viewerPreferencesDao = database.viewerPreferencesDao(),
             settingsDataStore = settingsDataStore,
             cbzReader = cbzReader,
             scanner = scanner,

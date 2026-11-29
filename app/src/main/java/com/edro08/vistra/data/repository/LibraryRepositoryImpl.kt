@@ -7,14 +7,20 @@ import com.edro08.vistra.data.db.MediaCollectionEntity
 import com.edro08.vistra.data.db.RootFolderDao
 import com.edro08.vistra.data.db.RootFolderEntity
 import com.edro08.vistra.data.db.SettingsDataStore
+import com.edro08.vistra.data.db.ViewerPreferencesDao
+import com.edro08.vistra.data.db.ViewerWorkPreferencesEntity
 import com.edro08.vistra.data.filesystem.FileMetadataReader
 import com.edro08.vistra.data.filesystem.IncrementalScanner
 import com.edro08.vistra.domain.model.ExplorationMode
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.MediaMetadata
+import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.domain.model.RootFolder
+import com.edro08.vistra.domain.model.ScanProgress
 import com.edro08.vistra.domain.model.SortOrder
+import com.edro08.vistra.domain.model.ViewerMode
+import com.edro08.vistra.domain.model.ViewerWorkPreferences
 import com.edro08.vistra.domain.repository.CbzReader
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.sort.JunkFilter
@@ -37,6 +43,7 @@ class LibraryRepositoryImpl(
     private val rootFolderDao: RootFolderDao,
     private val mediaCollectionDao: MediaCollectionDao,
     private val cbzProgressDao: CbzProgressDao,
+    private val viewerPreferencesDao: ViewerPreferencesDao,
     private val settingsDataStore: SettingsDataStore,
     private val cbzReader: CbzReader,
     private val scanner: IncrementalScanner,
@@ -44,6 +51,7 @@ class LibraryRepositoryImpl(
 
     private val scanMutex = Mutex()
     private val _isScanning = MutableStateFlow(false)
+    private val _scanProgress = MutableStateFlow(ScanProgress())
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun observeRootFolders(): Flow<List<RootFolder>> =
@@ -69,6 +77,8 @@ class LibraryRepositoryImpl(
 
     override fun observeScanningState(): Flow<Boolean> = _isScanning.asStateFlow()
 
+    override fun observeScanProgress(): Flow<ScanProgress> = _scanProgress.asStateFlow()
+
     override suspend fun addRootFolder(path: String) {
         val dir = File(path)
         val normalized = dir.absolutePath
@@ -81,6 +91,7 @@ class LibraryRepositoryImpl(
         )
         rootFolderDao.upsert(entity)
         _isScanning.value = true
+        _scanProgress.value = ScanProgress(isScanning = true, currentFolderName = entity.displayName, scannedItems = 0)
         repoScope.launch {
             refreshRoot(normalized, forceFullScan = false)
         }
@@ -91,6 +102,10 @@ class LibraryRepositoryImpl(
             mediaCollectionDao.deleteByRootPath(path)
             rootFolderDao.deleteByPath(path)
         }
+    }
+
+    override suspend fun setRootPinned(rootPath: String, pinned: Boolean) {
+        rootFolderDao.updatePinned(rootPath, pinned)
     }
 
     override suspend fun setRootExplorationMode(rootPath: String, mode: ExplorationMode) {
@@ -109,23 +124,37 @@ class LibraryRepositoryImpl(
 
     override suspend fun refreshRoot(rootPath: String, forceFullScan: Boolean) {
         scanMutex.withLock {
+            val rootFile = File(rootPath)
             _isScanning.value = true
+            _scanProgress.value = ScanProgress(
+                isScanning = true,
+                currentFolderName = rootFile.name.ifBlank { rootPath },
+                scannedItems = 0,
+            )
             try {
                 withContext(Dispatchers.IO) {
                     val existing = mediaCollectionDao.getByRootPath(rootPath)
                         .associate { it.path to it.toDomain() }
                     val includeHidden = settingsDataStore.settingsFlow.first().showHiddenFiles
                     val result = scanner.scanRoot(
-                        rootDir = File(rootPath),
+                        rootDir = rootFile,
                         existingByPath = existing,
                         forceFullScan = forceFullScan,
                         includeHidden = includeHidden,
+                        onProgress = { folderName, count ->
+                            _scanProgress.value = ScanProgress(
+                                isScanning = true,
+                                currentFolderName = folderName,
+                                scannedItems = count,
+                            )
+                        },
                     )
                     val entities = result.collections.map { MediaCollectionEntity.fromDomain(it) }
                     mediaCollectionDao.replaceRootCollections(rootPath, entities)
                 }
             } finally {
                 _isScanning.value = false
+                _scanProgress.value = ScanProgress(isScanning = false)
             }
         }
     }
@@ -180,6 +209,54 @@ class LibraryRepositoryImpl(
                     cbzPath = cbzPath,
                     lastPageIndex = pageIndex.coerceAtLeast(0),
                     totalPages = totalPages.coerceAtLeast(0),
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
+    override fun observeRecentItems(limit: Int): Flow<List<RecentItem>> =
+        cbzProgressDao.observeRecent(limit).map { entries ->
+            entries.mapNotNull { entry ->
+                val collection = mediaCollectionDao.getByPath(entry.cbzPath)?.toDomain()
+                    ?: return@mapNotNull null
+                RecentItem(
+                    collection = collection,
+                    lastPageIndex = entry.lastPageIndex,
+                    totalPages = entry.totalPages,
+                    updatedAt = entry.updatedAt,
+                )
+            }
+        }
+
+    override suspend fun removeRecentItem(path: String) {
+        cbzProgressDao.deleteByPath(path)
+    }
+
+    override suspend fun clearRecentItems() {
+        cbzProgressDao.clearAll()
+    }
+
+    override suspend fun getWorkViewerPreferences(targetPath: String): ViewerWorkPreferences? =
+        withContext(Dispatchers.IO) {
+            viewerPreferencesDao.getByPath(targetPath)?.let { entity ->
+                val mode = runCatching { ViewerMode.valueOf(entity.viewerMode) }
+                    .getOrDefault(ViewerMode.PAGER)
+                ViewerWorkPreferences(viewerMode = mode, isRtl = entity.isRtl)
+            }
+        }
+
+    override suspend fun saveWorkViewerPreferences(
+        targetPath: String,
+        mode: ViewerMode,
+        isRtl: Boolean,
+    ) {
+        withContext(Dispatchers.IO) {
+            viewerPreferencesDao.upsert(
+                ViewerWorkPreferencesEntity(
+                    targetPath = targetPath,
+                    viewerMode = mode.name,
+                    isRtl = isRtl,
                     updatedAt = System.currentTimeMillis(),
                 ),
             )

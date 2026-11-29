@@ -29,6 +29,8 @@ object VistraImageLoaderFactory {
             .components {
                 add(CbzPageKeyer())
                 add(CbzPageFetcher.Factory(cbzReader))
+                add(LooseThumbnailKeyer())
+                add(LooseThumbnailFetcher.Factory())
                 add(AnimatedImageDecoder.Factory())
             }
             .memoryCache {

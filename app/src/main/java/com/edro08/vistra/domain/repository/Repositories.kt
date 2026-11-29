@@ -6,9 +6,12 @@ import com.edro08.vistra.domain.model.ExplorationMode
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.MediaMetadata
+import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.domain.model.RootFolder
+import com.edro08.vistra.domain.model.ScanProgress
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.domain.model.ViewerMode
+import com.edro08.vistra.domain.model.ViewerWorkPreferences
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 import java.io.InputStream
@@ -28,9 +31,11 @@ interface LibraryRepository {
     fun observeFlattenedCollections(rootPath: String, sortOrder: SortOrder): Flow<List<MediaCollection>>
     fun observeCollection(path: String): Flow<MediaCollection?>
     fun observeScanningState(): Flow<Boolean>
+    fun observeScanProgress(): Flow<ScanProgress>
 
     suspend fun addRootFolder(path: String)
     suspend fun removeRootFolder(path: String)
+    suspend fun setRootPinned(rootPath: String, pinned: Boolean)
     suspend fun setRootExplorationMode(rootPath: String, mode: ExplorationMode)
     suspend fun getRootExplorationMode(rootPath: String): ExplorationMode?
 
@@ -43,6 +48,13 @@ interface LibraryRepository {
     suspend fun getCbzLastPage(cbzPath: String): Int
     suspend fun saveCbzLastPage(cbzPath: String, pageIndex: Int, totalPages: Int)
 
+    fun observeRecentItems(limit: Int = 10): Flow<List<RecentItem>>
+    suspend fun removeRecentItem(path: String)
+    suspend fun clearRecentItems()
+
+    suspend fun getWorkViewerPreferences(targetPath: String): ViewerWorkPreferences?
+    suspend fun saveWorkViewerPreferences(targetPath: String, mode: ViewerMode, isRtl: Boolean)
+
     suspend fun readImageMetadata(item: MediaItem, totalPages: Int? = null): MediaMetadata
 }
 
@@ -52,6 +64,7 @@ interface SettingsRepository {
     suspend fun setDefaultViewerMode(mode: ViewerMode)
     suspend fun setCacheCapBytes(capBytes: Long)
     suspend fun setShowHiddenFiles(show: Boolean)
+    suspend fun setBiometricLockEnabled(enabled: Boolean)
     suspend fun getCacheUsageBytes(): Long
     suspend fun clearImageCache()
 }

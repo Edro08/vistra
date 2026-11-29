@@ -3,6 +3,7 @@ package com.edro08.vistra.ui.settings
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.model.ExplorationMode
 import com.edro08.vistra.domain.model.RootFolder
+import com.edro08.vistra.domain.model.ScanProgress
 import com.edro08.vistra.domain.model.ViewerMode
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.repository.SettingsRepository
@@ -23,6 +24,7 @@ data class SettingsUiState(
     val cacheUsageBytes: Long = 0L,
     val cacheClearedBanner: Boolean = false,
     val isScanning: Boolean = false,
+    val scanProgress: ScanProgress = ScanProgress(),
 )
 
 class SettingsViewModel(
@@ -39,13 +41,22 @@ class SettingsViewModel(
         cacheUsageBytes,
         cacheClearedBanner,
         libraryRepository.observeScanningState(),
-    ) { roots, settings, usage, cleared, scanning ->
+        libraryRepository.observeScanProgress(),
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val roots = values[0] as List<RootFolder>
+        val settings = values[1] as AppSettings
+        val usage = values[2] as Long
+        val cleared = values[3] as Boolean
+        val scanning = values[4] as Boolean
+        val progress = values[5] as ScanProgress
         SettingsUiState(
             rootFolders = roots,
             settings = settings,
             cacheUsageBytes = usage,
             cacheClearedBanner = cleared,
             isScanning = scanning,
+            scanProgress = progress,
         )
     }.stateIn(
         scope = scope,
@@ -97,6 +108,12 @@ class SettingsViewModel(
         scope.launch {
             settingsRepository.setShowHiddenFiles(show)
             libraryRepository.refreshAll(forceFullScan = true)
+        }
+    }
+
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        scope.launch {
+            settingsRepository.setBiometricLockEnabled(enabled)
         }
     }
 

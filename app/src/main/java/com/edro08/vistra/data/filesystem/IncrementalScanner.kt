@@ -25,6 +25,7 @@ class IncrementalScanner(
         existingByPath: Map<String, MediaCollection>,
         forceFullScan: Boolean = false,
         includeHidden: Boolean = true,
+        onProgress: (folderName: String, scannedItems: Int) -> Unit = { _, _ -> },
     ): ScanResult {
         if (!rootDir.exists() || !rootDir.isDirectory || !rootDir.canRead()) {
             return ScanResult(emptyList())
@@ -34,6 +35,8 @@ class IncrementalScanner(
         }
         val rootPath = rootDir.absolutePath
         val collected = mutableListOf<MediaCollection>()
+        val counter = intArrayOf(0)
+        onProgress(rootDir.name.ifBlank { rootPath }, 0)
         scanDirectory(
             dir = rootDir,
             rootPath = rootPath,
@@ -41,8 +44,11 @@ class IncrementalScanner(
             existingByPath = existingByPath,
             forceFullScan = forceFullScan,
             includeHidden = includeHidden,
+            counter = counter,
+            onProgress = onProgress,
             out = collected,
         )
+        onProgress(rootDir.name.ifBlank { rootPath }, counter[0])
         return ScanResult(collected)
     }
 
@@ -53,6 +59,8 @@ class IncrementalScanner(
         existingByPath: Map<String, MediaCollection>,
         forceFullScan: Boolean,
         includeHidden: Boolean,
+        counter: IntArray,
+        onProgress: (folderName: String, scannedItems: Int) -> Unit,
         out: MutableList<MediaCollection>,
     ): DirectorySummary {
         val children = dir.listFiles() ?: emptyArray()
@@ -93,6 +101,11 @@ class IncrementalScanner(
 
         val dirPath = dir.absolutePath
         var totalItems = looseImages.size
+        val prevCount = counter[0]
+        counter[0] += looseImages.size
+        if (looseImages.isNotEmpty() && (counter[0] / 150 > prevCount / 150 || dirPath == rootPath)) {
+            onProgress(dir.name.ifBlank { dirPath }, counter[0])
+        }
         var fallbackCover: CoverSource? = looseImages.firstOrNull()?.let { CoverSource.FileCover(it.absolutePath) }
 
         for (cbzFile in cbzFiles) {
@@ -138,6 +151,11 @@ class IncrementalScanner(
             if (cbzCollection.itemCount > 0) {
                 out.add(cbzCollection)
                 totalItems += cbzCollection.itemCount
+                val prevCbzCount = counter[0]
+                counter[0] += cbzCollection.itemCount
+                if (counter[0] / 150 > prevCbzCount / 150) {
+                    onProgress(cbzFile.name, counter[0])
+                }
                 if (fallbackCover == null) {
                     fallbackCover = cbzCollection.cover
                 }
@@ -152,6 +170,8 @@ class IncrementalScanner(
                 existingByPath = existingByPath,
                 forceFullScan = forceFullScan,
                 includeHidden = includeHidden,
+                counter = counter,
+                onProgress = onProgress,
                 out = out,
             )
             totalItems += subSummary.totalItems

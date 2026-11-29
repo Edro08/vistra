@@ -1,5 +1,6 @@
 package com.edro08.vistra.ui.library
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,8 +23,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -54,6 +59,7 @@ import coil3.compose.AsyncImage
 import com.edro08.vistra.R
 import com.edro08.vistra.domain.model.CollectionType
 import com.edro08.vistra.domain.model.MediaCollection
+import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.ui.components.AlbumCard
 import com.edro08.vistra.ui.components.FloatingSearchFab
 import com.edro08.vistra.ui.components.SearchPill
@@ -62,6 +68,7 @@ import com.edro08.vistra.ui.components.VistraCircleIconButton
 import com.edro08.vistra.ui.components.VistraTopBar
 import com.edro08.vistra.ui.components.formatElementCount
 import com.edro08.vistra.ui.components.toImageModel
+import com.edro08.vistra.ui.components.toThumbnailModel
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
 
@@ -74,6 +81,7 @@ fun LibraryScreen(
     onOpenFolder: (MediaCollection) -> Unit,
     onOpenCbz: (MediaCollection) -> Unit,
     onOpenRootImage: (MediaCollection, Int) -> Unit = { _, _ -> },
+    onOpenRecent: (RecentItem) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showSortSheet by remember { mutableStateOf(false) }
@@ -164,14 +172,24 @@ fun LibraryScreen(
                                 modifier = Modifier.size(36.dp),
                             )
                             Spacer(modifier = Modifier.height(16.dp))
+                            val folderLabel = state.scanProgress.currentFolderName
+                            val countLabel = formatElementCount(state.scanProgress.scannedItems)
                             Text(
-                                text = "Indexando carpetas...",
+                                text = if (folderLabel.isNotBlank()) {
+                                    "Indexando $folderLabel..."
+                                } else {
+                                    "Indexando carpetas..."
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 textAlign = TextAlign.Center,
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Esto puede tardar unos segundos en bibliotecas grandes.",
+                                text = if (state.scanProgress.scannedItems > 0) {
+                                    "$countLabel procesados"
+                                } else {
+                                    "Esto puede tardar unos segundos en bibliotecas grandes."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VistraColors.TextMuted,
                                 textAlign = TextAlign.Center,
@@ -192,6 +210,16 @@ fun LibraryScreen(
                                 contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp),
                                 verticalArrangement = Arrangement.spacedBy(22.dp),
                             ) {
+                                if (state.recentItems.isNotEmpty() && state.searchQuery.isBlank()) {
+                                    item(key = "recientes_section") {
+                                        RecientesSection(
+                                            items = state.recentItems,
+                                            onOpenRecent = onOpenRecent,
+                                            onDismissItem = viewModel::removeRecentItem,
+                                            onClearAll = viewModel::clearRecentItems,
+                                        )
+                                    }
+                                }
                                 items(
                                     items = state.sections,
                                     key = { it.rootCollection.path },
@@ -199,6 +227,9 @@ fun LibraryScreen(
                                     LibraryCarouselSection(
                                         section = section,
                                         onSeeAll = { onOpenFolder(section.rootCollection) },
+                                        onTogglePin = {
+                                            viewModel.togglePinRoot(section.rootCollection.path, section.isPinned)
+                                        },
                                         onOpenCollection = { col ->
                                             if (col.type == CollectionType.CBZ) {
                                                 onOpenCbz(col)
@@ -329,6 +360,7 @@ private fun EmptyRootsState(
 private fun LibraryCarouselSection(
     section: LibrarySection,
     onSeeAll: () -> Unit,
+    onTogglePin: () -> Unit,
     onOpenCollection: (MediaCollection) -> Unit,
     onOpenRootImage: (Int) -> Unit,
 ) {
@@ -359,23 +391,43 @@ private fun LibraryCarouselSection(
             }
 
             Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onSeeAll)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    text = "Ver más",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = VistraColors.AccentPrimary,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = VistraColors.AccentPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onTogglePin),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (section.isPinned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        contentDescription = if (section.isPinned) "Quitar favorito" else "Fijar favorito",
+                        tint = if (section.isPinned) VistraColors.AccentPrimary else VistraColors.TextMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onSeeAll)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Ver más",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = VistraColors.AccentPrimary,
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = VistraColors.AccentPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
 
@@ -414,12 +466,130 @@ private fun LibraryCarouselSection(
                             .clickable { onOpenRootImage(index) },
                     ) {
                         AsyncImage(
-                            model = img.toImageModel(),
+                            model = img.toThumbnailModel(),
                             contentDescription = img.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecientesSection(
+    items: List<RecentItem>,
+    onOpenRecent: (RecentItem) -> Unit,
+    onDismissItem: (String) -> Unit,
+    onClearAll: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = VistraDimens.ScreenHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Recientes",
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 18.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "Limpiar",
+                style = MaterialTheme.typography.labelMedium,
+                color = VistraColors.TextSecondary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onClearAll)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = VistraDimens.ScreenHorizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(VistraDimens.AlbumGridHorizontalGap),
+        ) {
+            items(
+                items = items,
+                key = { it.collection.path },
+            ) { recent ->
+                Column(
+                    modifier = Modifier
+                        .width(128.dp)
+                        .clickable { onOpenRecent(recent) },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(VistraDimens.AlbumCornerRadius))
+                            .background(VistraColors.SurfaceDark),
+                    ) {
+                        val coverModel = recent.collection.cover?.toImageModel()
+                        if (coverModel != null) {
+                            AsyncImage(
+                                model = coverModel,
+                                contentDescription = recent.collection.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        if (recent.collection.type == CollectionType.CBZ) {
+                            androidx.compose.material3.Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = androidx.compose.ui.graphics.Color(0xCC0D0D0F),
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp),
+                            ) {
+                                Text(
+                                    text = "CBZ",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VistraColors.TextPrimary,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        androidx.compose.material3.Surface(
+                            onClick = { onDismissItem(recent.collection.path) },
+                            shape = RoundedCornerShape(6.dp),
+                            color = androidx.compose.ui.graphics.Color(0xCC0D0D0F),
+                            border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .size(22.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Quitar de recientes",
+                                    tint = VistraColors.TextPrimary,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = recent.collection.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "Pág. ${recent.lastPageIndex + 1} / ${recent.totalPages.coerceAtLeast(1)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VistraColors.TextMuted,
+                        maxLines = 1,
+                    )
                 }
             }
         }

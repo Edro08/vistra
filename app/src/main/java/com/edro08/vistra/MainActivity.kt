@@ -1,18 +1,46 @@
 package com.edro08.vistra
 
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.net.Uri
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Environment
+import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -25,9 +53,15 @@ import com.edro08.vistra.ui.library.LibraryScreen
 import com.edro08.vistra.ui.library.LibraryViewModel
 import com.edro08.vistra.ui.settings.SettingsScreen
 import com.edro08.vistra.ui.settings.SettingsViewModel
+import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraTheme
 import com.edro08.vistra.ui.viewer.ViewerScreen
 import com.edro08.vistra.ui.viewer.ViewerViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private sealed interface VistraRoute {
     data object Library : VistraRoute
@@ -49,6 +83,8 @@ private sealed interface VistraRoute {
 
 class MainActivity : ComponentActivity() {
 
+    private var pendingExternalUri by mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -57,16 +93,92 @@ class MainActivity : ComponentActivity() {
         )
 
         val container = (application as VistraApplication).container
+        val lockInitially = runBlocking {
+            container.settingsRepository.observeSettings().first().biometricLockEnabled
+        }
+        if (intent?.action == Intent.ACTION_VIEW) {
+            pendingExternalUri = intent.data
+        }
 
         setContent {
             VistraTheme {
-                VistraApp(
-                    container = container,
-                    onRequestAllFilesPermission = { openAllFilesAccessSettings() },
-                )
+                var isUnlocked by remember { mutableStateOf(!lockInitially) }
+                if (!isUnlocked) {
+                    LaunchedEffect(Unit) {
+                        promptBiometricUnlock(onSuccess = { isUnlocked = true })
+                    }
+                    BiometricLockGate(
+                        onUnlockClick = { promptBiometricUnlock(onSuccess = { isUnlocked = true }) },
+                    )
+                } else {
+                    VistraApp(
+                        container = container,
+                        externalViewUri = pendingExternalUri,
+                        onConsumeExternalUri = { pendingExternalUri = null },
+                        resolveExternalUri = { uri -> stageOrResolveExternalUri(uri) },
+                        onRequestAllFilesPermission = { openAllFilesAccessSettings() },
+                    )
+                }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
+            pendingExternalUri = intent.data
+        }
+    }
+
+    private fun promptBiometricUnlock(onSuccess: () -> Unit) {
+        val manager = getSystemService(BiometricManager::class.java)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (manager == null || manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            onSuccess()
+            return
+        }
+        val prompt = BiometricPrompt.Builder(this)
+            .setTitle("Vistra")
+            .setSubtitle("Desbloquea para ver tu biblioteca")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(
+            CancellationSignal(),
+            mainExecutor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                    onSuccess()
+                }
+            },
+        )
+    }
+
+    private suspend fun stageOrResolveExternalUri(uri: Uri): Pair<String, Boolean>? =
+        withContext(Dispatchers.IO) {
+            if (uri.scheme == "file") {
+                val path = uri.path ?: return@withContext null
+                val isCbz = path.endsWith(".cbz", ignoreCase = true)
+                return@withContext path to isCbz
+            }
+            val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                ?: "external_media"
+            val mime = contentResolver.getType(uri).orEmpty()
+            val isCbz = displayName.endsWith(".cbz", ignoreCase = true) ||
+                mime.contains("comicbook", ignoreCase = true) ||
+                mime.contains("cbz", ignoreCase = true)
+            val dir = File(cacheDir, "external_view").apply {
+                mkdirs()
+                listFiles()?.forEach { runCatching { it.delete() } }
+            }
+            val outFile = File(dir, displayName)
+            contentResolver.openInputStream(uri)?.use { input ->
+                outFile.outputStream().use { output -> input.copyTo(output) }
+            } ?: return@withContext null
+            outFile.absolutePath to isCbz
+        }
 
     private fun openAllFilesAccessSettings() {
         val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
@@ -79,12 +191,68 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun BiometricLockGate(
+    onUnlockClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(VistraColors.CanvasBlack)
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Lock,
+            contentDescription = null,
+            tint = VistraColors.AccentPrimary,
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Vistra bloqueada",
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = onUnlockClick,
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = VistraColors.AccentPrimary,
+                contentColor = VistraColors.TextOnAccent,
+            ),
+        ) {
+            Text("Desbloquear")
+        }
+    }
+}
+
+@Composable
 private fun VistraApp(
     container: com.edro08.vistra.di.AppContainer,
+    externalViewUri: Uri?,
+    onConsumeExternalUri: () -> Unit,
+    resolveExternalUri: suspend (Uri) -> Pair<String, Boolean>?,
     onRequestAllFilesPermission: () -> Unit,
 ) {
     val backStack = remember { mutableStateListOf<VistraRoute>(VistraRoute.Library) }
     val currentRoute = backStack.last()
+
+    LaunchedEffect(externalViewUri) {
+        val uri = externalViewUri ?: return@LaunchedEffect
+        val resolved = resolveExternalUri(uri)
+        onConsumeExternalUri()
+        if (resolved != null) {
+            backStack.add(
+                VistraRoute.Viewer(
+                    targetPath = resolved.first,
+                    isCbz = resolved.second,
+                    startIndex = null,
+                    sortOrder = SortOrder.NAME_ASC,
+                ),
+            )
+        }
+    }
 
     val libraryViewModel = remember {
         LibraryViewModel(
@@ -146,6 +314,16 @@ private fun VistraApp(
                             targetPath = rootCol.path,
                             isCbz = false,
                             startIndex = index,
+                            sortOrder = libraryViewModel.uiState.value.sortOrder,
+                        ),
+                    )
+                },
+                onOpenRecent = { recent ->
+                    backStack.add(
+                        VistraRoute.Viewer(
+                            targetPath = recent.collection.path,
+                            isCbz = recent.collection.type == CollectionType.CBZ,
+                            startIndex = recent.lastPageIndex,
                             sortOrder = libraryViewModel.uiState.value.sortOrder,
                         ),
                     )
