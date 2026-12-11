@@ -1,5 +1,7 @@
 package com.edro08.vistra.ui.viewer
 
+import com.edro08.vistra.domain.model.CollectionType
+import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.MediaMetadata
 import com.edro08.vistra.domain.model.SortOrder
@@ -30,6 +32,8 @@ data class ViewerUiState(
     val isLoading: Boolean = true,
     val detailsMetadata: MediaMetadata? = null,
     val showDetailsSheet: Boolean = false,
+    val previousSibling: MediaCollection? = null,
+    val nextSibling: MediaCollection? = null,
 )
 
 class ViewerViewModel(
@@ -96,6 +100,12 @@ class ViewerViewModel(
                 else -> 0
             }
 
+            val (previousSibling, nextSibling) = if (isSingleLooseFile) {
+                null to null
+            } else {
+                resolveSiblingNavigation()
+            }
+
             _uiState.update {
                 it.copy(
                     items = items,
@@ -103,6 +113,8 @@ class ViewerViewModel(
                     viewerMode = workPrefs?.viewerMode ?: defaultMode,
                     isRtlReading = workPrefs?.isRtl ?: false,
                     isLoading = false,
+                    previousSibling = previousSibling,
+                    nextSibling = nextSibling,
                 )
             }
 
@@ -110,6 +122,24 @@ class ViewerViewModel(
                 libraryRepository.saveCbzLastPage(targetPath, resolvedStart, items.size)
             }
         }
+    }
+
+    private suspend fun resolveSiblingNavigation(): Pair<MediaCollection?, MediaCollection?> {
+        val currentCollection = libraryRepository.observeCollection(targetPath).first()
+            ?: return null to null
+        val parentPath = currentCollection.parentPath
+        if (parentPath.isBlank()) return null to null
+
+        val siblings = libraryRepository.observeChildCollections(parentPath, sortOrder).first()
+            .filter { col ->
+                col.path == targetPath ||
+                    (col.type == CollectionType.CBZ && col.itemCount > 0) ||
+                    (col.type == CollectionType.FOLDER && col.directImageCount > 0)
+            }
+        val currentIdx = siblings.indexOfFirst { it.path == targetPath }
+        if (currentIdx == -1) return null to null
+
+        return siblings.getOrNull(currentIdx - 1) to siblings.getOrNull(currentIdx + 1)
     }
 
     fun onPageChanged(newIndex: Int) {

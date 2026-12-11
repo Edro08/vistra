@@ -15,6 +15,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -282,6 +284,29 @@ private fun VistraApp(
 ) {
     val backStack = remember { mutableStateListOf<VistraRoute>(VistraRoute.Library) }
     val currentRoute = backStack.last()
+    val libraryListState = rememberLazyListState()
+    val explorerCache = remember { mutableMapOf<String, Pair<ExplorerViewModel, LazyGridState>>() }
+
+    fun explorerKey(route: VistraRoute.Explorer): String = "${route.currentPath}::${route.isCbz}"
+
+    fun popBackStack() {
+        if (backStack.size <= 1) return
+        val popped = backStack.removeAt(backStack.lastIndex)
+        if (popped is VistraRoute.Explorer) {
+            val key = explorerKey(popped)
+            val stillInStack = backStack.any { it is VistraRoute.Explorer && explorerKey(it) == key }
+            if (!stillInStack) {
+                explorerCache.remove(key)?.first?.dispose()
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            explorerCache.values.forEach { it.first.dispose() }
+            explorerCache.clear()
+        }
+    }
 
     LaunchedEffect(externalViewUri) {
         val uri = externalViewUri ?: return@LaunchedEffect
@@ -322,9 +347,7 @@ private fun VistraApp(
     }
 
     BackHandler(enabled = backStack.size > 1) {
-        if (backStack.size > 1) {
-            backStack.removeAt(backStack.lastIndex)
-        }
+        popBackStack()
     }
 
     when (currentRoute) {
@@ -373,27 +396,30 @@ private fun VistraApp(
                         ),
                     )
                 },
+                listState = libraryListState,
             )
         }
 
         is VistraRoute.Explorer -> {
-            val explorerViewModel = remember(currentRoute.currentPath, currentRoute.isCbz) {
-                ExplorerViewModel(
-                    libraryRepository = container.libraryRepository,
-                    rootPath = currentRoute.rootPath,
-                    currentPath = currentRoute.currentPath,
-                    isCbz = currentRoute.isCbz,
-                )
+            val key = explorerKey(currentRoute)
+            val (explorerViewModel, gridState) = remember(key) {
+                explorerCache.getOrPut(key) {
+                    ExplorerViewModel(
+                        libraryRepository = container.libraryRepository,
+                        rootPath = currentRoute.rootPath,
+                        currentPath = currentRoute.currentPath,
+                        isCbz = currentRoute.isCbz,
+                    ) to LazyGridState()
+                }
             }
-            DisposableEffect(explorerViewModel) {
-                onDispose { explorerViewModel.dispose() }
+            LaunchedEffect(currentRoute) {
+                explorerViewModel.refreshResumeMarker()
             }
 
             ExplorerScreen(
                 viewModel = explorerViewModel,
-                onBack = {
-                    if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                },
+                gridState = gridState,
+                onBack = { popBackStack() },
                 onOpenSettings = { backStack.add(VistraRoute.SettingsRoute) },
                 onOpenSubCollection = { col ->
                     backStack.add(
@@ -439,8 +465,14 @@ private fun VistraApp(
 
             ViewerScreen(
                 viewModel = viewerViewModel,
-                onBack = {
-                    if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                onBack = { popBackStack() },
+                onOpenSibling = { sibling ->
+                    backStack[backStack.lastIndex] = VistraRoute.Viewer(
+                        targetPath = sibling.path,
+                        isCbz = sibling.type == CollectionType.CBZ,
+                        startIndex = null,
+                        sortOrder = currentRoute.sortOrder,
+                    )
                 },
             )
         }
@@ -458,9 +490,7 @@ private fun VistraApp(
 
             SettingsScreen(
                 viewModel = settingsViewModel,
-                onBack = {
-                    if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-                },
+                onBack = { popBackStack() },
             )
         }
     }

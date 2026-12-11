@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -225,5 +226,117 @@ class ViewModelTests {
         assertEquals(5, vm.uiState.value.currentIndex)
         assertEquals(listOf(4, 6, 7), vm.adjacentPrefetchIndices(currentIndex = 5, itemCount = 20))
         assertEquals(listOf(18), vm.adjacentPrefetchIndices(currentIndex = 19, itemCount = 20))
+    }
+
+    @Test
+    fun viewerViewModelResolvesViewableSiblingsAndSkipsEmptyContainers() = runTest {
+        val repo = FakeLibraryRepository()
+        val settingsRepo = FakeSettingsRepository()
+        repo.collections.value = listOf(
+            MediaCollection(
+                path = "/root/series",
+                rootPath = "/root",
+                parentPath = "/root",
+                name = "Series",
+                type = CollectionType.FOLDER,
+                itemCount = 30,
+                directImageCount = 0,
+                cover = null,
+                lastModified = 100L,
+                isHiddenDot = false,
+                hasNomedia = false,
+            ),
+            MediaCollection(
+                path = "/root/series/cap1",
+                rootPath = "/root",
+                parentPath = "/root/series",
+                name = "Cap 1",
+                type = CollectionType.FOLDER,
+                itemCount = 10,
+                directImageCount = 10,
+                cover = null,
+                lastModified = 101L,
+                isHiddenDot = false,
+                hasNomedia = false,
+            ),
+            MediaCollection(
+                path = "/root/series/subgrupo",
+                rootPath = "/root",
+                parentPath = "/root/series",
+                name = "Subgrupo",
+                type = CollectionType.FOLDER,
+                itemCount = 5,
+                directImageCount = 0,
+                cover = null,
+                lastModified = 102L,
+                isHiddenDot = false,
+                hasNomedia = false,
+            ),
+            MediaCollection(
+                path = "/root/series/cap2.cbz",
+                rootPath = "/root",
+                parentPath = "/root/series",
+                name = "Cap 2.cbz",
+                type = CollectionType.CBZ,
+                itemCount = 20,
+                directImageCount = 20,
+                cover = null,
+                lastModified = 103L,
+                isHiddenDot = false,
+                hasNomedia = false,
+            ),
+            MediaCollection(
+                path = "/root/series/cap3",
+                rootPath = "/root",
+                parentPath = "/root/series",
+                name = "Cap 3",
+                type = CollectionType.FOLDER,
+                itemCount = 12,
+                directImageCount = 12,
+                cover = null,
+                lastModified = 104L,
+                isHiddenDot = false,
+                hasNomedia = false,
+            ),
+        )
+
+        val middleVm = ViewerViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            shareHelper = NoopShareHelper,
+            targetPath = "/root/series/cap2.cbz",
+            isCbz = true,
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+        assertEquals("/root/series/cap1", middleVm.uiState.value.previousSibling?.path)
+        assertEquals("/root/series/cap3", middleVm.uiState.value.nextSibling?.path)
+
+        val firstVm = ViewerViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            shareHelper = NoopShareHelper,
+            targetPath = "/root/series/cap1",
+            isCbz = false,
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+        assertNull(firstVm.uiState.value.previousSibling)
+        assertEquals("/root/series/cap2.cbz", firstVm.uiState.value.nextSibling?.path)
+    }
+
+    @Test
+    fun viewerViewModelHasNoSiblingsForRootFolder() = runTest {
+        val repo = FakeLibraryRepository()
+        val settingsRepo = FakeSettingsRepository()
+        val rootVm = ViewerViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            shareHelper = NoopShareHelper,
+            targetPath = "/root",
+            isCbz = false,
+            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+
+        assertNull(rootVm.uiState.value.previousSibling)
+        assertNull(rootVm.uiState.value.nextSibling)
     }
 }

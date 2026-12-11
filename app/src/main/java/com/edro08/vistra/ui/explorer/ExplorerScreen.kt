@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
@@ -66,6 +68,7 @@ fun ExplorerScreen(
     onOpenSettings: () -> Unit,
     onOpenSubCollection: (MediaCollection) -> Unit,
     onOpenViewer: (folderOrCbzPath: String, startIndex: Int, isCbz: Boolean, sortOrder: SortOrder) -> Unit,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showSortSheet by remember { mutableStateOf(false) }
@@ -140,6 +143,7 @@ fun ExplorerScreen(
                         DensePhotoGrid(
                             items = state.cbzPages,
                             resumePageIndex = state.cbzResumePageIndex,
+                            gridState = gridState,
                             onItemClick = { index ->
                                 onOpenViewer(state.currentPath, index, true, state.sortOrder)
                             },
@@ -150,6 +154,7 @@ fun ExplorerScreen(
                         FlattenedCoversGrid(
                             rootPath = state.rootPath,
                             collections = state.flattenedCollections,
+                            gridState = gridState,
                             onCollectionLongClick = { detailCollection = it },
                             onOpenCollection = { collection ->
                                 if (collection.path == state.rootPath) {
@@ -166,6 +171,7 @@ fun ExplorerScreen(
                         StructuredContent(
                             collections = state.childCollections,
                             looseImages = state.looseImages,
+                            gridState = gridState,
                             onOpenSubCollection = onOpenSubCollection,
                             onCollectionLongClick = { detailCollection = it },
                             onOpenImage = { index ->
@@ -212,6 +218,7 @@ fun ExplorerScreen(
 private fun FlattenedCoversGrid(
     rootPath: String,
     collections: List<MediaCollection>,
+    gridState: LazyGridState,
     onOpenCollection: (MediaCollection) -> Unit,
     onCollectionLongClick: (MediaCollection) -> Unit = {},
 ) {
@@ -221,6 +228,7 @@ private fun FlattenedCoversGrid(
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
+        state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = VistraDimens.ScreenHorizontalPadding,
@@ -254,6 +262,7 @@ private fun FlattenedCoversGrid(
 private fun StructuredContent(
     collections: List<MediaCollection>,
     looseImages: List<MediaItem.ImageFile>,
+    gridState: LazyGridState,
     onOpenSubCollection: (MediaCollection) -> Unit,
     onCollectionLongClick: (MediaCollection) -> Unit,
     onOpenImage: (Int) -> Unit,
@@ -267,6 +276,7 @@ private fun StructuredContent(
         // Pure dense 3-column edge-to-edge loose image grid
         DensePhotoGrid(
             items = looseImages,
+            gridState = gridState,
             onItemClick = onOpenImage,
         )
         return
@@ -275,6 +285,7 @@ private fun StructuredContent(
     // Combined view: child folders/CBZs (matching Portadas 3-col metrics) + loose images (dense edge-to-edge)
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
+        state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(VistraDimens.DenseGridGap),
