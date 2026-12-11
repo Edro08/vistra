@@ -6,6 +6,7 @@ import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.domain.repository.LibraryRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -43,6 +45,7 @@ class ExplorerViewModel(
     val currentPath: String,
     val isCbz: Boolean,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val sortOrder = MutableStateFlow(SortOrder.NAME_ASC)
     private val explorationMode = MutableStateFlow(ExplorationMode.STRUCTURED)
@@ -104,16 +107,17 @@ class ExplorerViewModel(
             cbzResumePageIndex = resume,
             isScanning = scanning,
         )
-    }.stateIn(
-        scope = scope,
-        started = SharingStarted.Eagerly,
-        initialValue = ExplorerUiState(
-            rootPath = rootPath,
-            currentPath = currentPath,
-            title = File(currentPath).name.ifBlank { currentPath },
-            isCbz = isCbz,
-        ),
-    )
+    }.flowOn(computationDispatcher)
+        .stateIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ExplorerUiState(
+                rootPath = rootPath,
+                currentPath = currentPath,
+                title = File(currentPath).name.ifBlank { currentPath },
+                isCbz = isCbz,
+            ),
+        )
 
     init {
         loadInitialData()

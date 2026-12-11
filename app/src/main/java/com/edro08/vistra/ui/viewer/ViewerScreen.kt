@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,6 +84,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import com.edro08.vistra.R
 import com.edro08.vistra.domain.model.MediaCollection
@@ -838,11 +840,25 @@ private fun CascadeContent(
                 }
             },
         ) { _, item ->
+                var loaded by remember(item) { mutableStateOf(false) }
                 AsyncImage(
                     model = item.toImageModel(),
                     contentDescription = item.name,
                     contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth(),
+                    onState = { painterState ->
+                        loaded = painterState is AsyncImagePainter.State.Success
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (!loaded) {
+                                Modifier
+                                    .aspectRatio(0.7f)
+                                    .background(VistraColors.SurfaceDark)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         }

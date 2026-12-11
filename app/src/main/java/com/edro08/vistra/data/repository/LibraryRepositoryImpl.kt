@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,25 +56,29 @@ class LibraryRepositoryImpl(
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun observeRootFolders(): Flow<List<RootFolder>> =
-        rootFolderDao.observeAll().map { list -> list.map { it.toDomain() } }
+        rootFolderDao.observeAll()
+            .map { list -> list.map { it.toDomain() } }
+            .flowOn(Dispatchers.Default)
 
     override fun observeRootCollections(sortOrder: SortOrder): Flow<List<MediaCollection>> =
-        mediaCollectionDao.observeRootCollections().map { list ->
-            sortCollections(list.map { it.toDomain() }, sortOrder)
-        }
+        mediaCollectionDao.observeRootCollections()
+            .map { list -> sortCollections(list.map { it.toDomain() }, sortOrder) }
+            .flowOn(Dispatchers.Default)
 
     override fun observeChildCollections(parentPath: String, sortOrder: SortOrder): Flow<List<MediaCollection>> =
-        mediaCollectionDao.observeChildren(parentPath).map { list ->
-            sortCollections(list.map { it.toDomain() }, sortOrder)
-        }
+        mediaCollectionDao.observeChildren(parentPath)
+            .map { list -> sortCollections(list.map { it.toDomain() }, sortOrder) }
+            .flowOn(Dispatchers.Default)
 
     override fun observeFlattenedCollections(rootPath: String, sortOrder: SortOrder): Flow<List<MediaCollection>> =
-        mediaCollectionDao.observeFlattened(rootPath).map { list ->
-            sortCollections(list.map { it.toDomain() }, sortOrder)
-        }
+        mediaCollectionDao.observeFlattened(rootPath)
+            .map { list -> sortCollections(list.map { it.toDomain() }, sortOrder) }
+            .flowOn(Dispatchers.Default)
 
     override fun observeCollection(path: String): Flow<MediaCollection?> =
-        mediaCollectionDao.observeByPath(path).map { it?.toDomain() }
+        mediaCollectionDao.observeByPath(path)
+            .map { it?.toDomain() }
+            .flowOn(Dispatchers.Default)
 
     override fun observeScanningState(): Flow<Boolean> = _isScanning.asStateFlow()
 
@@ -227,7 +232,7 @@ class LibraryRepositoryImpl(
                     updatedAt = entry.updatedAt,
                 )
             }
-        }
+        }.flowOn(Dispatchers.IO)
 
     override suspend fun removeRecentItem(path: String) {
         cbzProgressDao.deleteByPath(path)

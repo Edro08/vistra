@@ -22,9 +22,13 @@ import com.edro08.vistra.ui.viewer.ViewerViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,6 +75,7 @@ class ViewModelTests {
         )
         val rootModes = mutableMapOf("/root" to ExplorationMode.STRUCTURED)
         val cbzLastPages = mutableMapOf("/root/vol1.cbz" to 14)
+        var saveCbzLastPageCalls = 0
 
         override fun observeRootFolders(): Flow<List<RootFolder>> = roots
         override fun observeRootCollections(sortOrder: SortOrder): Flow<List<MediaCollection>> = collections
@@ -103,6 +108,7 @@ class ViewModelTests {
 
         override suspend fun getCbzLastPage(cbzPath: String): Int = cbzLastPages[cbzPath] ?: 0
         override suspend fun saveCbzLastPage(cbzPath: String, pageIndex: Int, totalPages: Int) {
+            saveCbzLastPageCalls++
             cbzLastPages[cbzPath] = pageIndex
         }
 
@@ -139,11 +145,14 @@ class ViewModelTests {
     @Test
     fun libraryViewModelFiltersBySearchQuery() = runTest {
         val repo = FakeLibraryRepository()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val vm = LibraryViewModel(
             libraryRepository = repo,
             initialPermissionGranted = true,
-            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+            scope = TestScope(dispatcher),
+            computationDispatcher = dispatcher,
         )
+        backgroundScope.launch(dispatcher) { vm.uiState.collect() }
 
         assertEquals(2, vm.uiState.value.collections.size)
         vm.openSearch()
@@ -159,13 +168,16 @@ class ViewModelTests {
     @Test
     fun explorerViewModelPersistsExplorationModePerRoot() = runTest {
         val repo = FakeLibraryRepository()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val vm = ExplorerViewModel(
             libraryRepository = repo,
             rootPath = "/root",
             currentPath = "/root",
             isCbz = false,
-            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+            scope = TestScope(dispatcher),
+            computationDispatcher = dispatcher,
         )
+        backgroundScope.launch(dispatcher) { vm.uiState.collect() }
 
         assertEquals(ExplorationMode.STRUCTURED, vm.uiState.value.explorationMode)
         vm.setExplorationMode(ExplorationMode.FLATTENED_COVERS)
@@ -177,6 +189,7 @@ class ViewModelTests {
     fun viewerViewModelResumesCbzPageAndPreservesIndexAcrossModeSwitch() = runTest {
         val repo = FakeLibraryRepository()
         val settingsRepo = FakeSettingsRepository()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val vm = ViewerViewModel(
             libraryRepository = repo,
             settingsRepository = settingsRepo,
@@ -184,7 +197,8 @@ class ViewModelTests {
             targetPath = "/root/vol1.cbz",
             isCbz = true,
             initialIndex = null,
-            scope = TestScope(UnconfinedTestDispatcher(testScheduler)),
+            scope = TestScope(dispatcher),
+            flushDispatcher = dispatcher,
         )
 
         // Resumes at page index 14 (page 15) silently
@@ -196,8 +210,9 @@ class ViewModelTests {
         assertEquals(ViewerMode.CASCADE, vm.uiState.value.viewerMode)
         assertEquals(14, vm.uiState.value.currentIndex)
 
-        // Navigating to page 16 persists new index and computes adjacent prefetch indices
+        // Navigating to page 16 persists new index after debounce and computes adjacent prefetch indices
         vm.onPageChanged(16)
+        advanceUntilIdle()
         assertEquals(16, repo.cbzLastPages["/root/vol1.cbz"])
         assertEquals(listOf(15, 17, 18), vm.adjacentPrefetchIndices(16, 20))
 
@@ -205,6 +220,37 @@ class ViewModelTests {
         assertTrue(vm.uiState.value.controlsVisible)
         vm.toggleControls()
         assertFalse(vm.uiState.value.controlsVisible)
+    }
+
+    @Test
+    fun viewerViewModelDebouncesRapidPageChangesAndFlushesOnDispose() = runTest {
+        val repo = FakeLibraryRepository()
+        val settingsRepo = FakeSettingsRepository()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val vm = ViewerViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            shareHelper = NoopShareHelper,
+            targetPath = "/root/vol1.cbz",
+            isCbz = true,
+            initialIndex = 0,
+            scope = TestScope(dispatcher),
+            pageSaveDebounceMs = 400L,
+            flushDispatcher = dispatcher,
+        )
+        val initialSaves = repo.saveCbzLastPageCalls
+
+        vm.onPageChanged(1)
+        vm.onPageChanged(2)
+        vm.onPageChanged(3)
+        advanceTimeBy(200L)
+        // Still within 400ms debounce window — no intermediate DB writes
+        assertEquals(initialSaves, repo.saveCbzLastPageCalls)
+
+        // Disposing before debounce finishes flushes the latest page immediately
+        vm.dispose()
+        assertEquals(initialSaves + 1, repo.saveCbzLastPageCalls)
+        assertEquals(3, repo.cbzLastPages["/root/vol1.cbz"])
     }
 
     @Test

@@ -62,6 +62,8 @@ import com.edro08.vistra.R
 import com.edro08.vistra.domain.model.CollectionType
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.RecentItem
+import com.edro08.vistra.domain.model.ScanProgress
+import kotlinx.coroutines.flow.StateFlow
 import com.edro08.vistra.ui.components.AlbumCard
 import com.edro08.vistra.ui.components.CollectionDetailSheet
 import com.edro08.vistra.ui.components.FloatingSearchFab
@@ -89,6 +91,7 @@ fun LibraryScreen(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     var showSortSheet by remember { mutableStateOf(false) }
     var detailCollection by remember { mutableStateOf<MediaCollection?>(null) }
 
@@ -129,7 +132,7 @@ fun LibraryScreen(
                     )
                 }
 
-                if (state.isScanning) {
+                if (isScanning) {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -165,47 +168,13 @@ fun LibraryScreen(
                         }
                     }
 
-                    state.sections.isEmpty() && state.isScanning -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                color = VistraColors.AccentPrimary,
-                                modifier = Modifier.size(36.dp),
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            val folderLabel = state.scanProgress.currentFolderName
-                            val countLabel = formatElementCount(state.scanProgress.scannedItems)
-                            Text(
-                                text = if (folderLabel.isNotBlank()) {
-                                    "Indexando $folderLabel..."
-                                } else {
-                                    "Indexando carpetas..."
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = if (state.scanProgress.scannedItems > 0) {
-                                    "$countLabel procesados"
-                                } else {
-                                    "Esto puede tardar unos segundos en bibliotecas grandes."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = VistraColors.TextMuted,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
+                    state.sections.isEmpty() && isScanning -> {
+                        InitialScanProgressView(scanProgressFlow = viewModel.scanProgress)
                     }
 
                     else -> {
                         PullToRefreshBox(
-                            isRefreshing = state.isScanning,
+                            isRefreshing = isScanning,
                             onRefresh = { viewModel.refreshAll(forceFullScan = true) },
                             modifier = Modifier
                                 .weight(1f)
@@ -628,5 +597,47 @@ private fun RecientesSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun InitialScanProgressView(
+    scanProgressFlow: StateFlow<ScanProgress>,
+) {
+    val scanProgress by scanProgressFlow.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator(
+            color = VistraColors.AccentPrimary,
+            modifier = Modifier.size(36.dp),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        val folderLabel = scanProgress.currentFolderName
+        val countLabel = formatElementCount(scanProgress.scannedItems)
+        Text(
+            text = if (folderLabel.isNotBlank()) {
+                "Indexando $folderLabel..."
+            } else {
+                "Indexando carpetas..."
+            },
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (scanProgress.scannedItems > 0) {
+                "$countLabel procesados"
+            } else {
+                "Esto puede tardar unos segundos en bibliotecas grandes."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = VistraColors.TextMuted,
+            textAlign = TextAlign.Center,
+        )
     }
 }

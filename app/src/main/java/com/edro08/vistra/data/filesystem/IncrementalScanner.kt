@@ -106,7 +106,9 @@ class IncrementalScanner(
         if (looseImages.isNotEmpty() && (counter[0] / 150 > prevCount / 150 || dirPath == rootPath)) {
             onProgress(dir.name.ifBlank { dirPath }, counter[0])
         }
-        var fallbackCover: CoverSource? = looseImages.firstOrNull()?.let { CoverSource.FileCover(it.absolutePath) }
+        var fallbackCover: CoverSource? = looseImages.firstOrNull()?.let {
+            CoverSource.FileCover(it.absolutePath, it.lastModified())
+        }
 
         for (cbzFile in cbzFiles) {
             val cbzPath = cbzFile.absolutePath
