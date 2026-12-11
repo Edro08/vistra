@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -15,7 +16,7 @@ class RootFolderDao(
     private val changeTick = MutableStateFlow(0L)
 
     fun observeAll(): Flow<List<RootFolderEntity>> =
-        changeTick.map { withContext(Dispatchers.IO) { getAll() } }
+        changeTick.map { withContext(Dispatchers.IO) { getAll() } }.distinctUntilChanged()
 
     suspend fun getAll(): List<RootFolderEntity> = withContext(Dispatchers.IO) {
         val db = dbProvider()
@@ -97,25 +98,25 @@ class MediaCollectionDao(
         withContext(Dispatchers.IO) {
             queryList("SELECT * FROM media_collections WHERE path IN (SELECT path FROM root_folders)", emptyArray())
         }
-    }
+    }.distinctUntilChanged()
 
     fun observeChildren(parentPath: String): Flow<List<MediaCollectionEntity>> = changeTick.map {
         withContext(Dispatchers.IO) {
             queryList("SELECT * FROM media_collections WHERE parentPath = ?", arrayOf(parentPath))
         }
-    }
+    }.distinctUntilChanged()
 
     fun observeFlattened(rootPath: String): Flow<List<MediaCollectionEntity>> = changeTick.map {
         withContext(Dispatchers.IO) {
             queryList("SELECT * FROM media_collections WHERE rootPath = ? AND directImageCount > 0", arrayOf(rootPath))
         }
-    }
+    }.distinctUntilChanged()
 
     fun observeByPath(path: String): Flow<MediaCollectionEntity?> = changeTick.map {
         withContext(Dispatchers.IO) {
             queryList("SELECT * FROM media_collections WHERE path = ? LIMIT 1", arrayOf(path)).firstOrNull()
         }
-    }
+    }.distinctUntilChanged()
 
     suspend fun getByPath(path: String): MediaCollectionEntity? = withContext(Dispatchers.IO) {
         queryList("SELECT * FROM media_collections WHERE path = ? LIMIT 1", arrayOf(path)).firstOrNull()
@@ -138,24 +139,34 @@ class MediaCollectionDao(
             db.beginTransaction()
             try {
                 db.delete("media_collections", "rootPath = ?", arrayOf(rootPath))
-                for (e in entities) {
-                    val cv = ContentValues().apply {
-                        put("path", e.path)
-                        put("rootPath", e.rootPath)
-                        put("parentPath", e.parentPath)
-                        put("name", e.name)
-                        put("type", e.type)
-                        put("itemCount", e.itemCount)
-                        put("directImageCount", e.directImageCount)
-                        put("coverKind", e.coverKind)
-                        put("coverPath", e.coverPath)
-                        put("coverEntry", e.coverEntry)
-                        put("coverLastModified", e.coverLastModified)
-                        put("lastModified", e.lastModified)
-                        put("isHiddenDot", if (e.isHiddenDot) 1 else 0)
-                        put("hasNomedia", if (e.hasNomedia) 1 else 0)
+                val stmt = db.compileStatement(
+                    """
+                    INSERT OR REPLACE INTO media_collections (
+                        path, rootPath, parentPath, name, type,
+                        itemCount, directImageCount, coverKind, coverPath, coverEntry,
+                        coverLastModified, lastModified, isHiddenDot, hasNomedia
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """.trimIndent(),
+                )
+                stmt.use { insert ->
+                    for (e in entities) {
+                        insert.clearBindings()
+                        insert.bindString(1, e.path)
+                        insert.bindString(2, e.rootPath)
+                        insert.bindString(3, e.parentPath)
+                        insert.bindString(4, e.name)
+                        insert.bindString(5, e.type)
+                        insert.bindLong(6, e.itemCount.toLong())
+                        insert.bindLong(7, e.directImageCount.toLong())
+                        if (e.coverKind != null) insert.bindString(8, e.coverKind) else insert.bindNull(8)
+                        if (e.coverPath != null) insert.bindString(9, e.coverPath) else insert.bindNull(9)
+                        if (e.coverEntry != null) insert.bindString(10, e.coverEntry) else insert.bindNull(10)
+                        insert.bindLong(11, e.coverLastModified)
+                        insert.bindLong(12, e.lastModified)
+                        insert.bindLong(13, if (e.isHiddenDot) 1L else 0L)
+                        insert.bindLong(14, if (e.hasNomedia) 1L else 0L)
+                        insert.executeInsert()
                     }
-                    db.insertWithOnConflict("media_collections", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
                 }
                 db.setTransactionSuccessful()
             } finally {
@@ -208,10 +219,64 @@ class MediaCollectionDao(
     }
 }
 
+data class RecentWithCollectionRow(
+    val collection: MediaCollectionEntity,
+    val lastPageIndex: Int,
+    val totalPages: Int,
+    val updatedAt: Long,
+)
+
 class CbzProgressDao(
     private val dbProvider: () -> SQLiteDatabase,
 ) {
     private val changeTick = MutableStateFlow(0)
+
+    fun observeRecentWithCollections(limit: Int): Flow<List<RecentWithCollectionRow>> = changeTick.map {
+        withContext(Dispatchers.IO) {
+            val list = mutableListOf<RecentWithCollectionRow>()
+            dbProvider().rawQuery(
+                """
+                SELECT
+                    mc.path, mc.rootPath, mc.parentPath, mc.name, mc.type,
+                    mc.itemCount, mc.directImageCount, mc.coverKind, mc.coverPath, mc.coverEntry,
+                    mc.coverLastModified, mc.lastModified, mc.isHiddenDot, mc.hasNomedia,
+                    cp.lastPageIndex, cp.totalPages, cp.updatedAt
+                FROM cbz_progress cp
+                INNER JOIN media_collections mc ON mc.path = cp.cbzPath
+                ORDER BY cp.updatedAt DESC
+                LIMIT ?
+                """.trimIndent(),
+                arrayOf(limit.toString()),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    list.add(
+                        RecentWithCollectionRow(
+                            collection = MediaCollectionEntity(
+                                path = c.getString(0),
+                                rootPath = c.getString(1),
+                                parentPath = c.getString(2),
+                                name = c.getString(3),
+                                type = c.getString(4),
+                                itemCount = c.getInt(5),
+                                directImageCount = c.getInt(6),
+                                coverKind = c.getString(7),
+                                coverPath = c.getString(8),
+                                coverEntry = c.getString(9),
+                                coverLastModified = c.getLong(10),
+                                lastModified = c.getLong(11),
+                                isHiddenDot = c.getInt(12) != 0,
+                                hasNomedia = c.getInt(13) != 0,
+                            ),
+                            lastPageIndex = c.getInt(14),
+                            totalPages = c.getInt(15),
+                            updatedAt = c.getLong(16),
+                        ),
+                    )
+                }
+            }
+            list
+        }
+    }.distinctUntilChanged()
 
     fun observeRecent(limit: Int): Flow<List<CbzProgressEntity>> = changeTick.map {
         withContext(Dispatchers.IO) {

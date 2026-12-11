@@ -24,7 +24,7 @@ class LooseThumbnailKeyer : Keyer<LooseThumbnailKey> {
 }
 
 /**
- * Generates and caches compact (<=512px WebP) thumbnails in Coil's DiskCache
+ * Generates and caches compact (<=512px JPEG) thumbnails in Coil's DiskCache
  * for heavy loose image files (>=256 KB), while streaming smaller files directly.
  */
 class LooseThumbnailFetcher(
@@ -65,7 +65,7 @@ class LooseThumbnailFetcher(
                     diskCacheKey = cacheKey,
                     closeable = snapshot,
                 ),
-                mimeType = "image/webp",
+                mimeType = "image/jpeg",
                 dataSource = DataSource.DISK,
             )
         }
@@ -89,7 +89,7 @@ class LooseThumbnailFetcher(
                 }
                 try {
                     FileSystem.SYSTEM.sink(editor.data).buffer().outputStream().use { out ->
-                        bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, 82, out)
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
                     }
                 } finally {
                     bitmap.recycle()
@@ -103,7 +103,7 @@ class LooseThumbnailFetcher(
                             diskCacheKey = cacheKey,
                             closeable = snapshot,
                         ),
-                        mimeType = "image/webp",
+                        mimeType = "image/jpeg",
                         dataSource = DataSource.DISK,
                     )
                 }

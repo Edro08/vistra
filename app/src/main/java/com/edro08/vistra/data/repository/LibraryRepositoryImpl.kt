@@ -221,18 +221,16 @@ class LibraryRepositoryImpl(
     }
 
     override fun observeRecentItems(limit: Int): Flow<List<RecentItem>> =
-        cbzProgressDao.observeRecent(limit).map { entries ->
-            entries.mapNotNull { entry ->
-                val collection = mediaCollectionDao.getByPath(entry.cbzPath)?.toDomain()
-                    ?: return@mapNotNull null
+        cbzProgressDao.observeRecentWithCollections(limit).map { rows ->
+            rows.map { row ->
                 RecentItem(
-                    collection = collection,
-                    lastPageIndex = entry.lastPageIndex,
-                    totalPages = entry.totalPages,
-                    updatedAt = entry.updatedAt,
+                    collection = row.collection.toDomain(),
+                    lastPageIndex = row.lastPageIndex,
+                    totalPages = row.totalPages,
+                    updatedAt = row.updatedAt,
                 )
             }
-        }.flowOn(Dispatchers.IO)
+        }.flowOn(Dispatchers.Default)
 
     override suspend fun removeRecentItem(path: String) {
         cbzProgressDao.deleteByPath(path)

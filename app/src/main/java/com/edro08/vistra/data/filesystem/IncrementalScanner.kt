@@ -72,22 +72,19 @@ class IncrementalScanner(
 
         for (child in children) {
             val name = child.name
-            if (name == ".nomedia" && child.isFile) {
-                hasNomedia = true
+            if (name == ".nomedia") {
+                if (child.isFile) hasNomedia = true
                 continue
             }
             if (!includeHidden && name.startsWith(".")) {
                 continue
             }
-            if (child.isDirectory) {
-                if (!JunkFilter.isJunkDirectoryName(name)) {
-                    subDirs.add(child)
-                }
-            } else if (child.isFile) {
-                when {
-                    JunkFilter.isValidImageFileName(name) -> looseImages.add(child)
-                    JunkFilter.isValidCbzFileName(name) -> cbzFiles.add(child)
-                }
+            // Classify by filename extension before calling stat() (isDirectory/isFile)
+            // to eliminate FUSE stat overhead on the vast majority of image and CBZ entries.
+            when {
+                JunkFilter.isValidImageFileName(name) -> looseImages.add(child)
+                JunkFilter.isValidCbzFileName(name) -> cbzFiles.add(child)
+                !JunkFilter.isJunkDirectoryName(name) && child.isDirectory -> subDirs.add(child)
             }
         }
 

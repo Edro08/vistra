@@ -294,6 +294,7 @@ private fun StructuredContent(
         itemsIndexed(
             items = collections,
             key = { _, it -> "col::${it.path}" },
+            contentType = { _, _ -> "collection" },
         ) { index, collection ->
             val (startPad, endPad) = when (index % 3) {
                 0 -> VistraDimens.ScreenHorizontalPadding to 0.dp
@@ -316,12 +317,16 @@ private fun StructuredContent(
         }
 
         if (looseImages.isNotEmpty()) {
-            item(span = { GridItemSpan(3) }) {
+            item(
+                span = { GridItemSpan(3) },
+                contentType = "spacer",
+            ) {
                 Spacer(modifier = Modifier.height(10.dp))
             }
             itemsIndexed(
                 items = looseImages,
                 key = { _, img -> "img::${img.path}" },
+                contentType = { _, _ -> "image" },
             ) { index, img ->
                 Box(
                     modifier = Modifier
