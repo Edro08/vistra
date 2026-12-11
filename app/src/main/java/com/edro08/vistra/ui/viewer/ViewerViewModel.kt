@@ -9,10 +9,13 @@ import com.edro08.vistra.domain.model.ViewerMode
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.repository.SettingsRepository
 import com.edro08.vistra.domain.repository.ShareHelper
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +48,8 @@ class ViewerViewModel(
     private val initialIndex: Int? = null,
     private val sortOrder: SortOrder = SortOrder.NAME_ASC,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val pageSaveDebounceMs: Long = 400L,
+    private val flushDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val _uiState = MutableStateFlow(
         ViewerUiState(
@@ -53,6 +58,10 @@ class ViewerViewModel(
         ),
     )
     val uiState: StateFlow<ViewerUiState> = _uiState.asStateFlow()
+
+    private var savePageJob: Job? = null
+    private var pendingSave: Pair<Int, Int>? = null
+    private var isSingleLooseFileTarget: Boolean = false
 
     init {
         loadItems()
@@ -64,6 +73,7 @@ class ViewerViewModel(
             val workPrefs = libraryRepository.getWorkViewerPreferences(targetPath)
             val targetFile = File(targetPath)
             val isSingleLooseFile = !isCbz && targetFile.isFile
+            isSingleLooseFileTarget = isSingleLooseFile
             var resolvedSingleIndex = 0
             val items: List<MediaItem> = when {
                 isCbz -> libraryRepository.getCbzPages(targetPath)
@@ -149,8 +159,16 @@ class ViewerViewModel(
         if (clamped == current.currentIndex) return
 
         _uiState.update { it.copy(currentIndex = clamped) }
-        scope.launch {
-            libraryRepository.saveCbzLastPage(targetPath, clamped, current.items.size)
+        if (isSingleLooseFileTarget) return
+        val totalPages = current.items.size
+        pendingSave = clamped to totalPages
+        savePageJob?.cancel()
+        savePageJob = scope.launch {
+            if (pageSaveDebounceMs > 0L) {
+                delay(pageSaveDebounceMs)
+            }
+            pendingSave = null
+            libraryRepository.saveCbzLastPage(targetPath, clamped, totalPages)
         }
     }
 
@@ -211,6 +229,14 @@ class ViewerViewModel(
     }
 
     fun dispose() {
+        savePageJob?.cancel()
+        val toFlush = pendingSave
+        pendingSave = null
+        if (toFlush != null) {
+            CoroutineScope(SupervisorJob() + flushDispatcher).launch {
+                libraryRepository.saveCbzLastPage(targetPath, toFlush.first, toFlush.second)
+            }
+        }
         scope.cancel()
     }
 }

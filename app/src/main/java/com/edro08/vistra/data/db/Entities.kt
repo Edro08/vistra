@@ -41,7 +41,7 @@ data class MediaCollectionEntity(
 ) {
     fun toDomain(): MediaCollection {
         val coverSource = when (coverKind) {
-            "FILE" -> coverPath?.let { CoverSource.FileCover(it) }
+            "FILE" -> coverPath?.let { CoverSource.FileCover(it, coverLastModified) }
             "CBZ" -> if (coverPath != null && coverEntry != null) {
                 CoverSource.CbzCover(coverPath, coverEntry, coverLastModified)
             } else {
@@ -67,7 +67,7 @@ data class MediaCollectionEntity(
     companion object {
         fun fromDomain(model: MediaCollection): MediaCollectionEntity {
             val (kind, cPath, cEntry, cLastMod) = when (val c = model.cover) {
-                is CoverSource.FileCover -> CoverFields("FILE", c.filePath, null, model.lastModified)
+                is CoverSource.FileCover -> CoverFields("FILE", c.filePath, null, c.lastModified)
                 is CoverSource.CbzCover -> CoverFields("CBZ", c.cbzPath, c.entryName, c.lastModified)
                 null -> CoverFields(null, null, null, 0L)
             }

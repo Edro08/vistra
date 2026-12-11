@@ -13,6 +13,10 @@ class VistraDatabase private constructor(
     private val progressDao = CbzProgressDao { writableDatabase }
     private val viewerPrefsDao = ViewerPreferencesDao { writableDatabase }
 
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
+
     fun rootFolderDao(): RootFolderDao = rootDao
     fun mediaCollectionDao(): MediaCollectionDao = collectionDao
     fun cbzProgressDao(): CbzProgressDao = progressDao

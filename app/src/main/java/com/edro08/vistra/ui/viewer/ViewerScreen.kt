@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,6 +85,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.edro08.vistra.R
 import com.edro08.vistra.domain.model.MediaCollection
@@ -95,6 +99,7 @@ import com.edro08.vistra.ui.components.formatDisplayPath
 import com.edro08.vistra.ui.components.toImageModel
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -126,16 +131,32 @@ fun ViewerScreen(
         }
     }
 
-    // Adjacent page prefetching
-    LaunchedEffect(state.currentIndex, state.items) {
-        if (state.items.isEmpty()) return@LaunchedEffect
-        val imageLoader = SingletonImageLoader.get(context)
-        viewModel.adjacentPrefetchIndices(state.currentIndex, state.items.size).forEach { idx ->
-            val item = state.items.getOrNull(idx) ?: return@forEach
-            val req = ImageRequest.Builder(context)
-                .data(item.toImageModel())
-                .build()
-            imageLoader.enqueue(req)
+    // Adjacent page prefetching: bounded to screen size, disk-only (avoids evicting RAM thumbnails),
+    // skips idx±1 in PAGER (handled by beyondViewportPageCount), and cancels on rapid flips.
+    DisposableEffect(state.currentIndex, state.items, state.viewerMode) {
+        val disposables = if (state.items.isEmpty()) {
+            emptyList()
+        } else {
+            val imageLoader = SingletonImageLoader.get(context)
+            val metrics = context.resources.displayMetrics
+            val targetW = metrics.widthPixels.coerceAtLeast(1)
+            val targetH = metrics.heightPixels.coerceAtLeast(1)
+            viewModel.adjacentPrefetchIndices(state.currentIndex, state.items.size)
+                .filter { idx ->
+                    state.viewerMode != ViewerMode.PAGER || abs(idx - state.currentIndex) > 1
+                }
+                .mapNotNull { idx ->
+                    val item = state.items.getOrNull(idx) ?: return@mapNotNull null
+                    val req = ImageRequest.Builder(context)
+                        .data(item.toImageModel())
+                        .size(targetW, targetH)
+                        .memoryCachePolicy(CachePolicy.DISABLED)
+                        .build()
+                    imageLoader.enqueue(req)
+                }
+        }
+        onDispose {
+            disposables.forEach { it.dispose() }
         }
     }
 
@@ -739,8 +760,9 @@ private fun CascadeContent(
         initialFirstVisibleItemIndex = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
     )
     val scope = rememberCoroutineScope()
-    val scaleAnim = remember { Animatable(1f) }
-    val offsetAnim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var zoomAnimJob by remember { mutableStateOf<Job?>(null) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
 
     LaunchedEffect(currentIndex) {
@@ -764,15 +786,26 @@ private fun CascadeContent(
                 detectTapGestures(
                     onTap = { onTapCanvas() },
                     onDoubleTap = { tapOffset ->
-                        scope.launch {
-                            if (scaleAnim.value > 1.05f || scaleAnim.value < 0.98f) {
-                                launch { scaleAnim.animateTo(1f, tween(220)) }
-                                launch { offsetAnim.animateTo(Offset.Zero, tween(220)) }
+                        zoomAnimJob?.cancel()
+                        zoomAnimJob = scope.launch {
+                            val startScale = scale
+                            val startOffsetX = offsetX
+                            val (targetScale, targetOffsetX) = if (startScale > 1.05f || startScale < 0.98f) {
+                                1f to 0f
                             } else {
-                                val targetScale = 2.2f
-                                val targetOffset = computeDoubleTapOffset(tapOffset, targetScale, containerSize)
-                                launch { scaleAnim.animateTo(targetScale, tween(220)) }
-                                launch { offsetAnim.animateTo(Offset(targetOffset.x, 0f), tween(220)) }
+                                val nextScale = 2.2f
+                                val nextOffset = computeDoubleTapOffset(tapOffset, nextScale, containerSize)
+                                nextScale to nextOffset.x
+                            }
+                            launch {
+                                animate(startScale, targetScale, animationSpec = tween(220)) { v, _ ->
+                                    scale = v
+                                }
+                            }
+                            launch {
+                                animate(startOffsetX, targetOffsetX, animationSpec = tween(220)) { v, _ ->
+                                    offsetX = v
+                                }
                             }
                         }
                     },
@@ -784,14 +817,14 @@ private fun CascadeContent(
                     do {
                         val event = awaitPointerEvent()
                         val pointerCount = event.changes.count { it.pressed }
-                        val currentScale = scaleAnim.value
+                        val currentScale = scale
                         if (pointerCount >= 2 || (currentScale > 1.01f && abs(event.calculatePan().x) > abs(event.calculatePan().y))) {
                             val zoom = if (pointerCount >= 2) event.calculateZoom() else 1f
                             val pan = event.calculatePan()
                             val centroid = event.calculateCentroid(useCurrent = true)
                             val (newScale, newOffset) = computePinchTransform(
                                 scale = currentScale,
-                                offset = offsetAnim.value,
+                                offset = Offset(offsetX, 0f),
                                 zoom = zoom,
                                 pan = Offset(pan.x, 0f),
                                 centroid = centroid,
@@ -800,10 +833,9 @@ private fun CascadeContent(
                                 maxScale = 4f,
                             )
                             if (pointerCount >= 2 || abs(pan.x) > 1f) {
-                                scope.launch {
-                                    scaleAnim.snapTo(newScale)
-                                    offsetAnim.snapTo(Offset(newOffset.x, 0f))
-                                }
+                                zoomAnimJob?.cancel()
+                                scale = newScale
+                                offsetX = newOffset.x
                                 if (pointerCount >= 2) {
                                     event.changes.forEach { it.consume() }
                                 }
@@ -813,19 +845,15 @@ private fun CascadeContent(
                 }
             },
     ) {
-        val currentScale = scaleAnim.value
-        val widthFraction = if (currentScale < 1f) currentScale else 1f
-        val renderScale = if (currentScale >= 1f) currentScale else 1f
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(widthFraction)
+                .fillMaxSize()
                 .align(Alignment.Center)
                 .graphicsLayer {
-                    scaleX = renderScale
-                    scaleY = renderScale
-                    translationX = offsetAnim.value.x
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = offsetX
                 },
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -838,11 +866,25 @@ private fun CascadeContent(
                 }
             },
         ) { _, item ->
+                var loaded by remember(item) { mutableStateOf(false) }
                 AsyncImage(
                     model = item.toImageModel(),
                     contentDescription = item.name,
                     contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth(),
+                    onState = { painterState ->
+                        loaded = painterState is AsyncImagePainter.State.Success
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (!loaded) {
+                                Modifier
+                                    .aspectRatio(0.7f)
+                                    .background(VistraColors.SurfaceDark)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         }

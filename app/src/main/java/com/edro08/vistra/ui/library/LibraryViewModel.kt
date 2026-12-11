@@ -9,6 +9,7 @@ import com.edro08.vistra.domain.model.ScanProgress
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.repository.SettingsRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -41,8 +43,6 @@ data class LibraryUiState(
     val sortOrder: SortOrder = SortOrder.NAME_ASC,
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
-    val isScanning: Boolean = false,
-    val scanProgress: ScanProgress = ScanProgress(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,6 +51,7 @@ class LibraryViewModel(
     initialPermissionGranted: Boolean = false,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     settingsRepository: SettingsRepository? = null,
+    computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val hasPermission = MutableStateFlow(initialPermissionGranted)
     private val sortOrder = MutableStateFlow(SortOrder.NAME_ASC)
@@ -91,6 +92,20 @@ class LibraryViewModel(
     private val settingsFlow: Flow<AppSettings> =
         settingsRepository?.observeSettings() ?: flowOf(AppSettings())
 
+    val isScanning: StateFlow<Boolean> = libraryRepository.observeScanningState()
+        .stateIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    val scanProgress: StateFlow<ScanProgress> = libraryRepository.observeScanProgress()
+        .stateIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ScanProgress(),
+        )
+
     val uiState: StateFlow<LibraryUiState> = combine(
         hasPermission,
         libraryRepository.observeRootFolders(),
@@ -99,10 +114,8 @@ class LibraryViewModel(
         sortOrder,
         searchQuery,
         isSearchActive,
-        libraryRepository.observeScanningState(),
         settingsFlow,
         libraryRepository.observeRecentItems(limit = 10),
-        libraryRepository.observeScanProgress(),
     ) { values ->
         val perm = values[0] as Boolean
         @Suppress("UNCHECKED_CAST")
@@ -114,11 +127,9 @@ class LibraryViewModel(
         val order = values[4] as SortOrder
         val query = values[5] as String
         val searchOpen = values[6] as Boolean
-        val scanning = values[7] as Boolean
-        val settings = values[8] as AppSettings
+        val settings = values[7] as AppSettings
         @Suppress("UNCHECKED_CAST")
-        val allRecents = values[9] as List<RecentItem>
-        val progress = values[10] as ScanProgress
+        val allRecents = values[8] as List<RecentItem>
 
         val visibleRecents = if (settings.showHiddenFiles) {
             allRecents
@@ -192,14 +203,13 @@ class LibraryViewModel(
             sortOrder = order,
             searchQuery = query,
             isSearchActive = searchOpen,
-            isScanning = scanning,
-            scanProgress = progress,
         )
-    }.stateIn(
-        scope = scope,
-        started = SharingStarted.Eagerly,
-        initialValue = LibraryUiState(hasStoragePermission = initialPermissionGranted),
-    )
+    }.flowOn(computationDispatcher)
+        .stateIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = LibraryUiState(hasStoragePermission = initialPermissionGranted),
+        )
 
     fun onPermissionStatusChanged(granted: Boolean) {
         val wasGranted = hasPermission.value

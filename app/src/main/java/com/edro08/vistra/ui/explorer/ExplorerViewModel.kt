@@ -6,6 +6,8 @@ import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.domain.repository.LibraryRepository
+import com.edro08.vistra.domain.sort.NaturalSortComparator
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -43,6 +46,7 @@ class ExplorerViewModel(
     val currentPath: String,
     val isCbz: Boolean,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val sortOrder = MutableStateFlow(SortOrder.NAME_ASC)
     private val explorationMode = MutableStateFlow(ExplorationMode.STRUCTURED)
@@ -50,13 +54,17 @@ class ExplorerViewModel(
     private val cbzPages = MutableStateFlow<List<MediaItem.CbzPage>>(emptyList())
     private val cbzResumePage = MutableStateFlow<Int?>(null)
 
-    private val childCollectionsFlow = sortOrder.flatMapLatest { order ->
-        if (isCbz) flow { emit(emptyList()) }
+    private val childCollectionsFlow = combine(explorationMode, sortOrder) { mode, order ->
+        mode to order
+    }.flatMapLatest { (mode, order) ->
+        if (isCbz || mode != ExplorationMode.STRUCTURED) flow { emit(emptyList()) }
         else libraryRepository.observeChildCollections(currentPath, order)
     }
 
-    private val flattenedCollectionsFlow = sortOrder.flatMapLatest { order ->
-        if (isCbz) flow { emit(emptyList()) }
+    private val flattenedCollectionsFlow = combine(explorationMode, sortOrder) { mode, order ->
+        mode to order
+    }.flatMapLatest { (mode, order) ->
+        if (isCbz || mode != ExplorationMode.FLATTENED_COVERS) flow { emit(emptyList()) }
         else libraryRepository.observeFlattenedCollections(rootPath, order)
     }
 
@@ -104,16 +112,17 @@ class ExplorerViewModel(
             cbzResumePageIndex = resume,
             isScanning = scanning,
         )
-    }.stateIn(
-        scope = scope,
-        started = SharingStarted.Eagerly,
-        initialValue = ExplorerUiState(
-            rootPath = rootPath,
-            currentPath = currentPath,
-            title = File(currentPath).name.ifBlank { currentPath },
-            isCbz = isCbz,
-        ),
-    )
+    }.flowOn(computationDispatcher)
+        .stateIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ExplorerUiState(
+                rootPath = rootPath,
+                currentPath = currentPath,
+                title = File(currentPath).name.ifBlank { currentPath },
+                isCbz = isCbz,
+            ),
+        )
 
     init {
         loadInitialData()
@@ -154,12 +163,34 @@ class ExplorerViewModel(
     }
 
     fun setSortOrder(order: SortOrder) {
+        if (sortOrder.value == order) return
         sortOrder.value = order
         if (!isCbz) {
-            scope.launch {
-                looseImages.value = libraryRepository.getLooseImages(currentPath, order)
+            val current = looseImages.value
+            if (current.isNotEmpty()) {
+                looseImages.value = sortLooseImages(current, order)
             }
         }
+    }
+
+    private fun sortLooseImages(
+        list: List<MediaItem.ImageFile>,
+        order: SortOrder,
+    ): List<MediaItem.ImageFile> = when (order) {
+        SortOrder.NAME_ASC -> list.sortedWith { a, b ->
+            NaturalSortComparator.compare(a.name, b.name)
+        }
+        SortOrder.NAME_DESC -> list.sortedWith { a, b ->
+            NaturalSortComparator.compare(b.name, a.name)
+        }
+        SortOrder.DATE_DESC -> list.sortedWith(
+            compareByDescending<MediaItem.ImageFile> { it.lastModified }
+                .thenComparator { a, b -> NaturalSortComparator.compare(a.name, b.name) },
+        )
+        SortOrder.DATE_ASC -> list.sortedWith(
+            compareBy<MediaItem.ImageFile> { it.lastModified }
+                .thenComparator { a, b -> NaturalSortComparator.compare(a.name, b.name) },
+        )
     }
 
     fun refreshCurrentRoot() {

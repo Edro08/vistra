@@ -53,7 +53,10 @@ data class ScanProgress(
 )
 
 sealed interface CoverSource {
-    data class FileCover(val filePath: String) : CoverSource
+    data class FileCover(
+        val filePath: String,
+        val lastModified: Long = 0L,
+    ) : CoverSource
     data class CbzCover(
         val cbzPath: String,
         val entryName: String,

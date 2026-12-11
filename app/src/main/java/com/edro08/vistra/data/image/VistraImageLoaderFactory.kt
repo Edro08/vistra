@@ -9,6 +9,7 @@ import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.repository.CbzReader
+import kotlinx.coroutines.Dispatchers
 import okio.Path.Companion.toOkioPath
 import java.io.File
 import kotlin.math.min
@@ -26,6 +27,8 @@ object VistraImageLoaderFactory {
         val boundedMaxBytes = computeBoundedCacheBytes(cacheDir, configuredCapBytes)
 
         return ImageLoader.Builder(context)
+            .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(4))
+            .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(3))
             .components {
                 add(CbzPageKeyer())
                 add(CbzPageFetcher.Factory(cbzReader))

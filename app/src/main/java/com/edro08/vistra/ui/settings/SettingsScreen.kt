@@ -48,6 +48,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +72,8 @@ import com.edro08.vistra.ui.theme.LocalVistraGradient
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
 import com.edro08.vistra.ui.theme.toSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
@@ -544,11 +547,13 @@ private fun DirectoryBrowserSheet(
 ) {
     val rootStorage = remember { Environment.getExternalStorageDirectory() }
     var currentDir by remember { mutableStateOf(rootStorage) }
-    val subDirs = remember(currentDir) {
-        currentDir.listFiles()
-            ?.filter { it.isDirectory && !JunkFilter.isJunkDirectoryName(it.name) }
-            ?.sortedWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
-            .orEmpty()
+    val subDirs by produceState<List<File>>(initialValue = emptyList(), key1 = currentDir) {
+        value = withContext(Dispatchers.IO) {
+            currentDir.listFiles()
+                ?.filter { it.isDirectory && !JunkFilter.isJunkDirectoryName(it.name) }
+                ?.sortedWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
+                .orEmpty()
+        }
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

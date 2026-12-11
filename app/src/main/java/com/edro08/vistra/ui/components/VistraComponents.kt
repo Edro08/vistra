@@ -74,7 +74,7 @@ import com.edro08.vistra.ui.theme.VistraDimens
 import java.io.File
 
 fun CoverSource.toImageModel(): Any = when (this) {
-    is CoverSource.FileCover -> LooseThumbnailKey(filePath, File(filePath).lastModified())
+    is CoverSource.FileCover -> LooseThumbnailKey(filePath, lastModified)
     is CoverSource.CbzCover -> CbzPageKey(cbzPath, entryName, lastModified)
 }
 
