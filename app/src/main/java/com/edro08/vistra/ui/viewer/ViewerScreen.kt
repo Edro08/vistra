@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -37,12 +39,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -89,6 +85,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.edro08.vistra.R
+import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.MediaMetadata
 import com.edro08.vistra.domain.model.ViewerMode
@@ -106,6 +103,7 @@ import kotlin.math.abs
 fun ViewerScreen(
     viewModel: ViewerViewModel,
     onBack: () -> Unit,
+    onOpenSibling: (MediaCollection) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -193,78 +191,90 @@ fun ViewerScreen(
             }
         }
 
-        // Top floating overlay
+        // Top floating overlay: unified single bar [ <- | Title    current / total ]
         AnimatedVisibility(
             visible = state.controlsVisible,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                VistraCircleIconButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Volver",
-                    onClick = onBack,
-                    containerColor = VistraColors.GlassStrong,
-                )
-
                 Surface(
-                    onClick = { if (state.items.size > 1) showPageJumpSheet = true },
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = androidx.compose.ui.graphics.Color(0xE60D0D0F),
                     border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = state.title,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = VistraColors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (state.items.isNotEmpty()) {
-                            val counterText = if (state.viewerMode == ViewerMode.DOUBLE_PAGE) {
-                                val first = (state.currentIndex / 2) * 2
-                                val second = (first + 1).takeIf { it < state.items.size }
-                                if (second != null) {
-                                    "${first + 1}–${second + 1} / ${state.items.size}"
-                                } else {
-                                    "${first + 1} / ${state.items.size}"
-                                }
-                            } else {
-                                "${state.currentIndex + 1} / ${state.items.size}"
-                            }
-                            Text(
-                                text = counterText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = VistraColors.TextSecondary,
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = ViewerIcons.BackArrow,
+                                contentDescription = "Volver",
+                                tint = VistraColors.TextPrimary,
                             )
+                        }
+                        ViewerBarDivider()
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(enabled = state.items.size > 1) { showPageJumpSheet = true }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = state.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = VistraColors.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .basicMarquee(),
+                            )
+                            if (state.items.isNotEmpty()) {
+                                val counterText = if (state.viewerMode == ViewerMode.DOUBLE_PAGE) {
+                                    val first = (state.currentIndex / 2) * 2
+                                    val second = (first + 1).takeIf { it < state.items.size }
+                                    if (second != null) {
+                                        "${first + 1}–${second + 1} / ${state.items.size}"
+                                    } else {
+                                        "${first + 1} / ${state.items.size}"
+                                    }
+                                } else {
+                                    "${state.currentIndex + 1} / ${state.items.size}"
+                                }
+                                Text(
+                                    text = counterText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = VistraColors.TextSecondary,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Bottom floating overlay: compact single icon pill [ Mode · Details · Share ]
+        // Bottom floating overlay: unified single pill [ Prev | Mode · (RTL) · Details · Share | Next ]
         AnimatedVisibility(
             visible = state.controlsVisible && state.items.isNotEmpty(),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
+            val hasSiblings = state.previousSibling != null || state.nextSibling != null
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -278,10 +288,27 @@ fun ViewerScreen(
                     border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        if (hasSiblings) {
+                            IconButton(
+                                onClick = { state.previousSibling?.let(onOpenSibling) },
+                                enabled = state.previousSibling != null,
+                            ) {
+                                Icon(
+                                    imageVector = ViewerIcons.PrevChevron,
+                                    contentDescription = state.previousSibling?.let { "Anterior: ${it.name}" }
+                                        ?: "Sin carpeta anterior",
+                                    tint = VistraColors.TextPrimary.copy(
+                                        alpha = if (state.previousSibling != null) 1f else 0.28f,
+                                    ),
+                                )
+                            }
+                            ViewerBarDivider()
+                        }
+
                         val nextMode = when (state.viewerMode) {
                             ViewerMode.PAGER -> ViewerMode.CASCADE
                             ViewerMode.CASCADE -> ViewerMode.DOUBLE_PAGE
@@ -290,9 +317,9 @@ fun ViewerScreen(
                         IconButton(onClick = { viewModel.setViewerMode(nextMode) }) {
                             Icon(
                                 imageVector = when (state.viewerMode) {
-                                    ViewerMode.PAGER -> Icons.Rounded.ViewCarousel
-                                    ViewerMode.CASCADE -> Icons.Rounded.ViewAgenda
-                                    ViewerMode.DOUBLE_PAGE -> Icons.Rounded.AutoStories
+                                    ViewerMode.PAGER -> ViewerIcons.ModePager
+                                    ViewerMode.CASCADE -> ViewerIcons.ModeCascade
+                                    ViewerMode.DOUBLE_PAGE -> ViewerIcons.ModeDoublePage
                                 },
                                 contentDescription = when (state.viewerMode) {
                                     ViewerMode.PAGER -> "Paginado (toca para cascada)"
@@ -305,7 +332,7 @@ fun ViewerScreen(
                         if (state.viewerMode != ViewerMode.CASCADE && state.items.size > 1) {
                             IconButton(onClick = viewModel::toggleRtlReading) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    imageVector = ViewerIcons.RtlSwap,
                                     contentDescription = if (state.isRtlReading) {
                                         "Lectura derecha a izquierda (Manga)"
                                     } else {
@@ -321,17 +348,34 @@ fun ViewerScreen(
                         }
                         IconButton(onClick = viewModel::openDetails) {
                             Icon(
-                                imageVector = Icons.Rounded.Info,
+                                imageVector = ViewerIcons.InfoBox,
                                 contentDescription = "Detalles",
                                 tint = VistraColors.TextPrimary,
                             )
                         }
                         IconButton(onClick = viewModel::shareCurrentImage) {
                             Icon(
-                                imageVector = Icons.Rounded.Share,
+                                imageVector = ViewerIcons.ShareNodes,
                                 contentDescription = "Compartir",
                                 tint = VistraColors.TextPrimary,
                             )
+                        }
+
+                        if (hasSiblings) {
+                            ViewerBarDivider()
+                            IconButton(
+                                onClick = { state.nextSibling?.let(onOpenSibling) },
+                                enabled = state.nextSibling != null,
+                            ) {
+                                Icon(
+                                    imageVector = ViewerIcons.NextChevron,
+                                    contentDescription = state.nextSibling?.let { "Siguiente: ${it.name}" }
+                                        ?: "Sin carpeta siguiente",
+                                    tint = VistraColors.TextPrimary.copy(
+                                        alpha = if (state.nextSibling != null) 1f else 0.28f,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
@@ -969,4 +1013,15 @@ private fun PageJumpBottomSheet(
             }
         }
     }
+}
+
+@Composable
+private fun ViewerBarDivider() {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 2.dp)
+            .width(1.dp)
+            .height(20.dp)
+            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f)),
+    )
 }

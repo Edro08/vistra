@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -84,6 +86,7 @@ fun LibraryScreen(
     onOpenCbz: (MediaCollection) -> Unit,
     onOpenRootImage: (MediaCollection, Int) -> Unit = { _, _ -> },
     onOpenRecent: (RecentItem) -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showSortSheet by remember { mutableStateOf(false) }
@@ -209,6 +212,7 @@ fun LibraryScreen(
                                 .fillMaxWidth(),
                         ) {
                             LazyColumn(
+                                state = listState,
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp),
                                 verticalArrangement = Arrangement.spacedBy(22.dp),
