@@ -6,12 +6,13 @@ import android.database.sqlite.SQLiteOpenHelper
 
 class VistraDatabase private constructor(
     context: Context,
-) : SQLiteOpenHelper(context.applicationContext, "vistra.db", null, 3) {
+) : SQLiteOpenHelper(context.applicationContext, "vistra.db", null, 4) {
 
     private val rootDao = RootFolderDao { writableDatabase }
     private val collectionDao = MediaCollectionDao { writableDatabase }
     private val progressDao = CbzProgressDao { writableDatabase }
     private val viewerPrefsDao = ViewerPreferencesDao { writableDatabase }
+    private val videoMetaCacheDao = VideoMetadataCacheDao { writableDatabase }
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -21,6 +22,7 @@ class VistraDatabase private constructor(
     fun mediaCollectionDao(): MediaCollectionDao = collectionDao
     fun cbzProgressDao(): CbzProgressDao = progressDao
     fun viewerPreferencesDao(): ViewerPreferencesDao = viewerPrefsDao
+    fun videoMetadataCacheDao(): VideoMetadataCacheDao = videoMetaCacheDao
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -67,6 +69,7 @@ class VistraDatabase private constructor(
             """.trimIndent(),
         )
         createViewerPreferencesTable(db)
+        createVideoMetadataCacheTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -76,6 +79,23 @@ class VistraDatabase private constructor(
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE root_folders ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 4) {
+            createVideoMetadataCacheTable(db)
+        }
+    }
+
+    private fun createVideoMetadataCacheTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS video_metadata_cache (
+                path TEXT PRIMARY KEY NOT NULL,
+                lastModified INTEGER NOT NULL,
+                durationMs INTEGER NOT NULL,
+                widthPx INTEGER,
+                heightPx INTEGER
+            )
+            """.trimIndent(),
+        )
     }
 
     private fun createViewerPreferencesTable(db: SQLiteDatabase) {

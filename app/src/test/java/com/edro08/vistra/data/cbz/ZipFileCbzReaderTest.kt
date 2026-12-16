@@ -26,6 +26,8 @@ class ZipFileCbzReaderTest {
                 ".thumbnails/thumb.jpg" to byteArrayOf(0),
                 ".DS_Store" to byteArrayOf(0),
                 "ComicInfo.xml" to "<ComicInfo/>".toByteArray(),
+                "0.mp4" to byteArrayOf(9, 9),
+                "clip.webm" to byteArrayOf(8, 8),
                 "10.jpg" to byteArrayOf(10, 10),
                 "2.jpg" to byteArrayOf(2, 2),
                 "1.jpg" to byteArrayOf(1, 1),

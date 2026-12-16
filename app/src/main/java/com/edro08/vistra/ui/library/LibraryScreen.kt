@@ -61,6 +61,7 @@ import coil3.compose.AsyncImage
 import com.edro08.vistra.R
 import com.edro08.vistra.domain.model.CollectionType
 import com.edro08.vistra.domain.model.MediaCollection
+import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.RecentItem
 import com.edro08.vistra.domain.model.ScanProgress
 import kotlinx.coroutines.flow.StateFlow
@@ -69,9 +70,11 @@ import com.edro08.vistra.ui.components.CollectionDetailSheet
 import com.edro08.vistra.ui.components.FloatingSearchFab
 import com.edro08.vistra.ui.components.SearchPill
 import com.edro08.vistra.ui.components.SortOrderSheet
+import com.edro08.vistra.ui.components.VideoDurationBadge
 import com.edro08.vistra.ui.components.VistraCircleIconButton
 import com.edro08.vistra.ui.components.VistraTopBar
 import com.edro08.vistra.ui.components.formatElementCount
+import com.edro08.vistra.ui.components.rememberVideoDurationMs
 import com.edro08.vistra.ui.components.toImageModel
 import com.edro08.vistra.ui.components.toThumbnailModel
 import com.edro08.vistra.ui.theme.LocalVistraGradient
@@ -449,15 +452,21 @@ private fun LibraryCarouselSection(
                     )
                 }
             }
-        } else if (section.previewImages.isNotEmpty()) {
+        } else if (section.previewItems.isNotEmpty()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = VistraDimens.ScreenHorizontalPadding),
                 horizontalArrangement = Arrangement.spacedBy(VistraDimens.AlbumGridHorizontalGap),
             ) {
                 itemsIndexed(
-                    items = section.previewImages,
-                    key = { _, img -> img.path },
-                ) { index, img ->
+                    items = section.previewItems,
+                    key = { index, item ->
+                        when (item) {
+                            is MediaItem.ImageFile -> item.path
+                            is MediaItem.VideoFile -> item.path
+                            is MediaItem.CbzPage -> "${item.cbzPath}#${item.entryName}#$index"
+                        }
+                    },
+                ) { index, item ->
                     Box(
                         modifier = Modifier
                             .size(128.dp)
@@ -466,11 +475,24 @@ private fun LibraryCarouselSection(
                             .clickable { onOpenRootImage(index) },
                     ) {
                         AsyncImage(
-                            model = img.toThumbnailModel(),
-                            contentDescription = img.name,
+                            model = item.toThumbnailModel(),
+                            contentDescription = item.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        if (item is MediaItem.VideoFile) {
+                            val durationMs = rememberVideoDurationMs(
+                                filePath = item.path,
+                                lastModified = item.lastModified,
+                                initialDurationMs = item.durationMs,
+                            )
+                            VideoDurationBadge(
+                                durationMs = durationMs,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(5.dp),
+                            )
+                        }
                     }
                 }
             }

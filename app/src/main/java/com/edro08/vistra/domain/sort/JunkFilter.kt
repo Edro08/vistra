@@ -10,6 +10,10 @@ object JunkFilter {
         "jpg", "jpeg", "png", "webp", "gif", "avif",
     )
 
+    private val supportedVideoExtensions = setOf(
+        "mp4", "webm", "mov", "mkv",
+    )
+
     private const val CBZ_EXTENSION = "cbz"
 
     private val excludedPathSegments = setOf(
@@ -32,6 +36,11 @@ object JunkFilter {
     fun isSupportedImageExtension(fileNameOrPath: String): Boolean {
         val ext = extractExtension(fileNameOrPath) ?: return false
         return ext in supportedImageExtensions
+    }
+
+    fun isSupportedVideoExtension(fileNameOrPath: String): Boolean {
+        val ext = extractExtension(fileNameOrPath) ?: return false
+        return ext in supportedVideoExtensions
     }
 
     fun isCbzFile(fileNameOrPath: String): Boolean {
@@ -76,6 +85,22 @@ object JunkFilter {
     fun isValidImageFileName(fileName: String): Boolean {
         if (isJunkFileName(fileName)) return false
         return isSupportedImageExtension(fileName)
+    }
+
+    /**
+     * Validates a filesystem video file name (filesystem only; `.cbz` remains strictly image-only).
+     */
+    fun isValidVideoFileName(fileName: String): Boolean {
+        if (isJunkFileName(fileName)) return false
+        return isSupportedVideoExtension(fileName)
+    }
+
+    /**
+     * Validates a filesystem loose media file name (images + optional videos).
+     */
+    fun isValidMediaFileName(fileName: String, includeVideos: Boolean): Boolean {
+        if (isJunkFileName(fileName)) return false
+        return isSupportedImageExtension(fileName) || (includeVideos && isSupportedVideoExtension(fileName))
     }
 
     /**

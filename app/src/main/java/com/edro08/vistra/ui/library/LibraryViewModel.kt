@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 data class LibrarySection(
     val rootCollection: MediaCollection,
     val childCollections: List<MediaCollection> = emptyList(),
-    val previewImages: List<MediaItem.ImageFile> = emptyList(),
+    val previewItems: List<MediaItem> = emptyList(),
     val isPinned: Boolean = false,
 )
 
@@ -62,35 +62,36 @@ class LibraryViewModel(
         libraryRepository.observeRootCollections(order)
     }
 
+    private val settingsFlow: Flow<AppSettings> =
+        settingsRepository?.observeSettings() ?: flowOf(AppSettings())
+
     private val sectionsFlow: Flow<List<LibrarySection>> = combine(
         collectionsFlow,
         sortOrder,
-    ) { roots, order ->
-        roots to order
-    }.flatMapLatest { (roots, order) ->
+        settingsFlow,
+    ) { roots, order, settings ->
+        Triple(roots, order, settings.showVideos to settings.showHiddenFiles)
+    }.flatMapLatest { (roots, order, _) ->
         if (roots.isEmpty()) {
             flowOf(emptyList())
         } else {
             val perRootFlows = roots.map { rootCol ->
                 libraryRepository.observeChildCollections(rootCol.path, order).map { children ->
                     val previews = if (children.isEmpty()) {
-                        libraryRepository.getLooseImages(rootCol.path, order).take(8)
+                        libraryRepository.getLooseMedia(rootCol.path, order).take(8)
                     } else {
                         emptyList()
                     }
                     LibrarySection(
                         rootCollection = rootCol,
                         childCollections = children.take(10),
-                        previewImages = previews,
+                        previewItems = previews,
                     )
                 }
             }
             combine(perRootFlows) { it.toList() }
         }
     }
-
-    private val settingsFlow: Flow<AppSettings> =
-        settingsRepository?.observeSettings() ?: flowOf(AppSettings())
 
     val isScanning: StateFlow<Boolean> = libraryRepository.observeScanningState()
         .stateIn(
@@ -186,7 +187,7 @@ class LibraryViewModel(
                         it.name.lowercase().contains(needle)
                     }
                     if (matchingChildren.isNotEmpty()) {
-                        section.copy(childCollections = matchingChildren, previewImages = emptyList())
+                        section.copy(childCollections = matchingChildren, previewItems = emptyList())
                     } else {
                         null
                     }

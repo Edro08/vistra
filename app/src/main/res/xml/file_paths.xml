@@ -6,4 +6,7 @@
     <cache-path
         name="share_staging"
         path="share_staging/" />
+    <cache-path
+        name="external_view"
+        path="external_view/" />
 </paths>

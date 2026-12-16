@@ -53,8 +53,10 @@ import com.edro08.vistra.ui.components.AlbumCard
 import com.edro08.vistra.ui.components.CollectionDetailSheet
 import com.edro08.vistra.ui.components.DensePhotoGrid
 import com.edro08.vistra.ui.components.SortOrderSheet
+import com.edro08.vistra.ui.components.VideoDurationBadge
 import com.edro08.vistra.ui.components.VistraCircleIconButton
 import com.edro08.vistra.ui.components.VistraTopBar
+import com.edro08.vistra.ui.components.rememberVideoDurationMs
 import com.edro08.vistra.ui.components.toThumbnailModel
 import com.edro08.vistra.ui.theme.LocalVistraGradient
 import com.edro08.vistra.ui.theme.VistraColors
@@ -170,11 +172,11 @@ fun ExplorerScreen(
                     else -> {
                         StructuredContent(
                             collections = state.childCollections,
-                            looseImages = state.looseImages,
+                            looseMedia = state.looseMedia,
                             gridState = gridState,
                             onOpenSubCollection = onOpenSubCollection,
                             onCollectionLongClick = { detailCollection = it },
-                            onOpenImage = { index ->
+                            onOpenMedia = { index ->
                                 onOpenViewer(state.currentPath, index, false, state.sortOrder)
                             },
                         )
@@ -196,7 +198,7 @@ fun ExplorerScreen(
         CollectionDetailSheet(
             title = state.title,
             path = state.currentPath,
-            itemCount = if (state.isCbz) state.cbzPages.size else state.childCollections.size + state.looseImages.size,
+            itemCount = if (state.isCbz) state.cbzPages.size else state.childCollections.size + state.looseMedia.size,
             isCbz = state.isCbz,
             onDismiss = { showCurrentDetail = false },
         )
@@ -261,23 +263,23 @@ private fun FlattenedCoversGrid(
 @Composable
 private fun StructuredContent(
     collections: List<MediaCollection>,
-    looseImages: List<MediaItem.ImageFile>,
+    looseMedia: List<MediaItem>,
     gridState: LazyGridState,
     onOpenSubCollection: (MediaCollection) -> Unit,
     onCollectionLongClick: (MediaCollection) -> Unit,
-    onOpenImage: (Int) -> Unit,
+    onOpenMedia: (Int) -> Unit,
 ) {
-    if (collections.isEmpty() && looseImages.isEmpty()) {
+    if (collections.isEmpty() && looseMedia.isEmpty()) {
         EmptyFolderPlaceholder()
         return
     }
 
     if (collections.isEmpty()) {
-        // Pure dense 3-column edge-to-edge loose image grid
+        // Pure dense 3-column edge-to-edge loose media grid
         DensePhotoGrid(
-            items = looseImages,
+            items = looseMedia,
             gridState = gridState,
-            onItemClick = onOpenImage,
+            onItemClick = onOpenMedia,
         )
         return
     }
@@ -316,7 +318,7 @@ private fun StructuredContent(
             }
         }
 
-        if (looseImages.isNotEmpty()) {
+        if (looseMedia.isNotEmpty()) {
             item(
                 span = { GridItemSpan(3) },
                 contentType = "spacer",
@@ -324,23 +326,42 @@ private fun StructuredContent(
                 Spacer(modifier = Modifier.height(10.dp))
             }
             itemsIndexed(
-                items = looseImages,
-                key = { _, img -> "img::${img.path}" },
-                contentType = { _, _ -> "image" },
-            ) { index, img ->
+                items = looseMedia,
+                key = { index, item ->
+                    when (item) {
+                        is MediaItem.ImageFile -> "img::${item.path}"
+                        is MediaItem.VideoFile -> "vid::${item.path}"
+                        is MediaItem.CbzPage -> "cbz::${item.cbzPath}#${item.entryName}#$index"
+                    }
+                },
+                contentType = { _, item -> if (item is MediaItem.VideoFile) "video" else "image" },
+            ) { index, item ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .background(VistraColors.SurfaceDark)
-                        .clickable { onOpenImage(index) },
+                        .clickable { onOpenMedia(index) },
                 ) {
                     AsyncImage(
-                        model = img.toThumbnailModel(),
-                        contentDescription = img.name,
+                        model = item.toThumbnailModel(),
+                        contentDescription = item.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    if (item is MediaItem.VideoFile) {
+                        val durationMs = rememberVideoDurationMs(
+                            filePath = item.path,
+                            lastModified = item.lastModified,
+                            initialDurationMs = item.durationMs,
+                        )
+                        VideoDurationBadge(
+                            durationMs = durationMs,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(5.dp),
+                        )
+                    }
                 }
             }
         }
@@ -354,7 +375,7 @@ private fun EmptyFolderPlaceholder() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Esta carpeta no contiene imágenes compatibles",
+            text = "Esta carpeta no contiene elementos compatibles",
             style = MaterialTheme.typography.bodyLarge,
             color = VistraColors.TextMuted,
         )

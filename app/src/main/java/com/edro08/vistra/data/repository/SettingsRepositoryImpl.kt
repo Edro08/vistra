@@ -4,6 +4,7 @@ import android.content.Context
 import coil3.ImageLoader
 import com.edro08.vistra.data.cbz.ZipFileCbzReader
 import com.edro08.vistra.data.db.SettingsDataStore
+import com.edro08.vistra.data.db.VideoMetadataCacheDao
 import com.edro08.vistra.data.image.VistraImageLoaderFactory
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.model.ExplorationMode
@@ -11,6 +12,7 @@ import com.edro08.vistra.domain.model.PixelGradientTheme
 import com.edro08.vistra.domain.model.ViewerMode
 import com.edro08.vistra.domain.repository.CbzReader
 import com.edro08.vistra.domain.repository.SettingsRepository
+import com.edro08.vistra.domain.repository.VideoMetadataProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -21,6 +23,8 @@ class SettingsRepositoryImpl(
     private val settingsDataStore: SettingsDataStore,
     private val imageLoader: ImageLoader,
     private val cbzReader: CbzReader,
+    private val videoMetadataProvider: VideoMetadataProvider? = null,
+    private val videoMetadataCacheDao: VideoMetadataCacheDao? = null,
 ) : SettingsRepository {
 
     override fun observeSettings(): Flow<AppSettings> = settingsDataStore.settingsFlow
@@ -39,6 +43,18 @@ class SettingsRepositoryImpl(
 
     override suspend fun setShowHiddenFiles(show: Boolean) {
         settingsDataStore.setShowHiddenFiles(show)
+    }
+
+    override suspend fun setShowVideos(show: Boolean) {
+        settingsDataStore.setShowVideos(show)
+    }
+
+    override suspend fun setVideoLoopDefault(loop: Boolean) {
+        settingsDataStore.setVideoLoopDefault(loop)
+    }
+
+    override suspend fun setVideoMuteDefault(mute: Boolean) {
+        settingsDataStore.setVideoMuteDefault(mute)
     }
 
     override suspend fun setBiometricLockEnabled(enabled: Boolean) {
@@ -60,6 +76,8 @@ class SettingsRepositoryImpl(
             imageLoader.memoryCache?.clear()
             imageLoader.diskCache?.clear()
             cbzReader.clearMemoryCache()
+            videoMetadataProvider?.clearMemoryCache()
+            videoMetadataCacheDao?.clearAll()
             val stagingDir = File(context.cacheDir, ZipFileCbzReader.SHARE_STAGING_DIR)
             stagingDir.listFiles()?.forEach { runCatching { it.delete() } }
         }

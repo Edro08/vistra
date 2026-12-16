@@ -12,9 +12,9 @@
 | Screen | File | Viewports | Contextual Sub-States / Actions |
 | :--- | :--- | :--- | :--- |
 | `01 · Biblioteca (Inicio)` | [`../mockups/screens/01-biblioteca.html`](../mockups/screens/01-biblioteca.html) | Mobile, Tablet | `1. Biblioteca (Carrusel)`, `2. Búsqueda`, `3. Ordenar (Sheet)`, `4. Permiso requerido`, `5. Sin carpetas`, `6. Indexando` |
-| `02 · Explorador de carpeta` | [`../mockups/screens/02-explorador.html`](../mockups/screens/02-explorador.html) | Mobile, Tablet | `1. Vista estructurada`, `2. Vista por portadas`, `3. Páginas de CBZ`, `4. Indexando` |
-| `03 · Visor inmersivo` | [`../mockups/screens/03-visor.html`](../mockups/screens/03-visor.html) | Mobile, Tablet | `1. Controles visibles`, `2. Inmersivo (sin UI)`, `3. Modo Cascada`, `4. Doble página`, `5. Ir a página (Sheet)`, `6. Detalles (Sheet)`, `7. Compartir (Android)` |
-| `04 · Ajustes` | [`../mockups/screens/04-ajustes.html`](../mockups/screens/04-ajustes.html) | Mobile, Tablet | `1. Ajustes`, `2. Caché limpiada`, `3. Añadir carpeta (Sheet)` |
+| `02 · Explorador de carpeta` | [`../mockups/screens/02-explorador.html`](../mockups/screens/02-explorador.html) | Mobile, Tablet | `1. Vista estructurada` *(mixto fotos + videos + portada video)*, `2. Vista por portadas`, `3. Páginas de CBZ`, `4. Indexando` |
+| `03 · Visor inmersivo` | [`../mockups/screens/03-visor.html`](../mockups/screens/03-visor.html) | Mobile, Tablet | `1. Imagen (Paginado)`, `2. Inmersivo (sin UI)`, `3. Video (Paginado)`, `4. Video (Cascada)`, `5. Video (Error)`, `6. Cascada (CBZ)`, `7. Doble página`, `8. Ir a página`, `9. Detalles (Imagen)`, `10. Detalles (Video)`, `11. Compartir` |
+| `04 · Ajustes` | [`../mockups/screens/04-ajustes.html`](../mockups/screens/04-ajustes.html) | Mobile, Tablet | `1. Ajustes` *(incluye sección Video)*, `2. Caché limpiada`, `3. Añadir carpeta (Sheet)` |
 
 ---
 
@@ -115,16 +115,83 @@ flowchart TD
 
 ### 2.5 Screen States & PRD Alignment
 
-- **Biblioteca (`01-biblioteca.html`)**: Covers `REQ-01` (permission rationale, empty state, cached index, centered `"Indexando carpetas..."` loading state, pull-to-refresh), `REQ-02` (visible `.Extras/` and `.nomedia` badges), `REQ-03` (carousel sections, strict sort sheet, Estilo 4 floating search).
-- **Explorador (`02-explorador.html`)**: Covers `REQ-03` & `REQ-04` (instant toggle between Structured view and Flattened-by-covers view, dense 3-column edge-to-edge thumbnails, natural numeric order `1.jpg`..`10.jpg`, `.cbz` page grid with silent resume marker).
-- **Visor (`03-visor.html`)**: Covers `REQ-05` & `REQ-06` (OLED `#000000` canvas, tap-to-toggle floating pills, Pager vs. Vertical Cascade preserving index, Details sheet without `ComicInfo.xml`, native Android Share, zero edit/delete actions).
-- **Ajustes (`04-ajustes.html`)**: Covers `REQ-01` & `REQ-06` plus v2 controls (root folder management including `.Extras/` and `.nomedia`, default exploration & viewer modes, **Archivos ocultos** toggle `Incluir carpetas y archivos .Oculto`, **Privacidad / Bloqueo biométrico** toggle `Pedir huella al abrir o mostrar ocultos`, bounded thumbnail cache status & manual clear, manual reindex, and app version).
+- **Biblioteca (`01-biblioteca.html`)**: Covers `REQ-01` (permission rationale, empty state, cached index, centered `"Indexando carpetas..."` loading state, pull-to-refresh), `REQ-02` (visible `.Extras/` and `.nomedia` badges), `REQ-03` (carousel sections, strict sort sheet, Estilo 4 floating search), and `REQ-07` (video frame covers with subtle duration pill when a folder's cover is a video).
+- **Explorador (`02-explorador.html`)**: Covers `REQ-03`, `REQ-04`, and `REQ-07` (instant toggle between Structured view and Flattened-by-covers view, dense 3-column edge-to-edge mixed photo + video thumbnails in natural numeric order `1.jpg`, `2.mp4`, ..., `11.mkv`, video duration badges, `.cbz` page grid strictly image-only with silent resume marker).
+- **Visor (`03-visor.html`)**: Covers `REQ-05`, `REQ-06`, `REQ-08`, `REQ-09`, and `REQ-10` (OLED `#000000` canvas, tap-to-toggle floating Geist OLED bars, Pager video playback with scrubber/timecode/mute/loop/±10s seek, Cascade static video card with play overlay, Double-page solo full-width video rule, Spanish codec error fallback, Video Details sheet, native Android Share via `FileProvider`, zero edit/delete actions).
+- **Ajustes (`04-ajustes.html`)**: Covers `REQ-01`, `REQ-06`, and `REQ-11` plus v2 controls (root folder management including `.Extras/` and `.nomedia`, default exploration & viewer modes, **Archivos ocultos** toggle, **Video** section with `Mostrar videos`, `Reproducir en bucle por defecto`, and `Iniciar silenciado`, **Privacidad / Bloqueo biométrico**, bounded thumbnail cache status & manual clear, manual reindex, and app version).
+
+---
+
+### 2.6 Fase 8 / v2.4 — Soporte de Video ("Semi Reproductor")
+
+Diseñado para integrarse de forma nativa en la estética **Geist OLED** (`#000000` puro, superficies `#0D0D0F` con borde `rgba(255, 255, 255, 0.25)`, radios `4dp`–`8dp`, tipografía `GeistPixel-Square` para títulos y `GeistMono` para códigos de tiempo, contadores y metadatos), sin saturar la interfaz ni convertir Vistra en un reproductor pesado (`REQ-07`–`REQ-11`, `AC-09`–`AC-18`).
+
+#### 1. Video Thumbnail Badge (Biblioteca, Explorador y Portadas de álbum)
+- **Ubicación**: esquina inferior derecha (`right: 5dp; bottom: 5dp`) de cada miniatura de video en el grid denso (`.dense-thumb`), carruseles de Biblioteca y portadas de carpeta (`.album-cover`) cuando la portada seleccionada sea un video (incluyendo carpetas solo de video).
+- **Estilo**: píldora compacta translúcida Geist OLED (`#0D0D0F` ~82% alfa, borde `1dp` `rgba(255, 255, 255, 0.22)`, radio `4dp`–`5dp`, `padding: 2dp 6dp`).
+- **Contenido**: icono de triángulo `▶` minimalista (`8dp`) + duración en `GeistMono` (`10sp SemiBold`, ej. `0:14`, `1:24`, `1:05:22`).
+- **Exclusión `.cbz`**: los archivos `.cbz` nunca muestran videos ni badges de duración (`AC-09`).
+
+#### 2. Visor Inmersivo de Video — Modo Paginado (`03-visor.html` · `3. Video (Paginado)`)
+- **Canvas y barras flotantes**: fondo `#000000` puro. Un toque simple alterna simultáneamente la barra superior (`←` + título/contador) y el dock inferior de video, idéntico al visor de imágenes (`AC-13`).
+- **Botón central Play / Pausa**: control flotante cuadrado redondeado **Estilo 4** (`52×52dp`, radio `8dp`, `#0D0D0F` ~86% alfa, borde `1dp` `rgba(255, 255, 255, 0.25)`) visible cuando los controles están desplegados o cuando el video está pausado.
+- **Dock inferior Geist OLED (`8dp` radius, `#0D0D0F` 92% alfa, borde `0.25f`)**:
+  - **Fila superior (Línea de tiempo)**: scrubber interactivo (`accent: #3B82F6`) + código de tiempo en `GeistMono` (`0:04 / 0:18` o `0:04:12 / 1:05:22`).
+  - **Fila inferior (5 iconos compactos, sin desbordamiento)**:
+    1. `Play / Pausa`
+    2. `Silenciar / Sonido` (tinte `#60A5FA` cuando silenciado)
+    3. `Bucle` (tinte `#60A5FA` cuando activo)
+    4. `Detalles (ⓘ)` (abre hoja de metadatos de video)
+    5. `Compartir` (hoja nativa Android `video/*` vía `FileProvider`)
+  - *Nota*: cuando el elemento activo en Paginado es un video, el botón de cambio de modo de lectura (`Paginado / Cascada / Doble página`) **se oculta** del dock inferior para mantener controles limpios y sin saturación.
+- **Búsqueda rápida ±10s (Doble toque)**: doble toque en la zona izquierda o derecha del video salta `-10s` / `+10s` mostrando una píldora transitoria (`6dp` radius, `#0D0D0F` ~86% alfa, `GeistMono Bold`: `↺ -10s` / `+10s ↻`) sin interferir con el deslizamiento horizontal del `HorizontalPager` ni con el zoom de las páginas de imagen adyacentes (`AC-13`).
+- **Ciclo de vida**: deslizar fuera del video, volver atrás o pasar la app a segundo plano pausa y libera inmediatamente el reproductor Media3 ExoPlayer (`AC-12`).
+- **Estado de error / códec no soportado (`5. Video (Error)`)**: si el decodificador de hardware de Android 15 rechaza el archivo o códec, se muestra sobre `#000000` una tarjeta Geist OLED (`8dp` radius, `#0D0D0F`, borde sutil `#EF4444` 40% alfa) con el mensaje en español **`"No se pudo reproducir el video"`**, indicación de formato/códec no compatible y acceso a **`Ver detalles`**, sin cierres inesperados (`REQ-08`).
+
+#### 3. Video en Modo Cascada (`03-visor.html` · `4. Video (Cascada)`)
+- En el flujo vertical continuo, cada video se renderiza como una **miniatura estática cacheada** (sin reproducción automática simultánea al desplazarse, evitando consumo excesivo de decodificadores hardware, `AC-14`).
+- Superpone el botón central **Estilo 4** (`▶`, `8dp` radius) y la píldora de duración (`0:14`) en la esquina inferior derecha.
+- **Comportamiento al tocar (Opción B — Bloqueada en Gate 1)**: en Cascada el video permanece como tarjeta compacta con miniatura estática + `▶` + duración (preservando el conteo exacto de elementos de la carpeta); al tocarlo, Vistra **cambia directamente a Modo Paginado en ese índice exacto** (reutilizando el dock de video Geist OLED de 5 iconos y gestos ±10s sin duplicar UI) (`REQ-09`, `AC-14`).
+
+#### 4. Video en Modo Doble Página (`03-visor.html` · `7. Doble página`)
+- Los elementos de video ocupan siempre **una página individual de ancho completo** y nunca se emparejan lado a lado con una imagen u otro video (`AC-15`).
+- Las imágenes adyacentes antes y después del video continúan emparejándose normalmente respetando el modo RTL (`⇄`).
+
+#### 5. Hoja de Detalles de Video y Compartir (`03-visor.html` · `10. Detalles (Video)`)
+- Extiende `DetailsBottomSheet` con los campos de video en español (`REQ-10`, `AC-16`):
+  - **Nombre**: ej. `2.mp4`
+  - **Ruta local**: formato limpio `Download › Vistra › .Extras › 2.mp4`
+  - **Resolución**: ej. `1920 × 1080 px`
+  - **Duración**: `GeistMono` (`0:18` / `1:05:22`)
+  - **Tamaño**: ej. `14.2 MB`
+  - **Formato**: contenedor (`MP4`, `WEBM`, `MOV`, `MKV`)
+- **Compartir**: dispara `Intent.ACTION_SEND` con MIME `video/*` a través de `FileProvider` de solo lectura.
+
+#### 6. Ajustes — Sección "Video" (`04-ajustes.html`)
+Se añade una sección dedicada **"Video"** entre *Modos por defecto* y *Privacidad* con tres interruptores claros (`REQ-11`, `AC-17`):
+
+| Ajuste | Subtítulo | Valor por defecto | Efecto |
+| :--- | :--- | :--- | :--- |
+| **Mostrar videos** | `Incluir .mp4, .webm, .mov y .mkv en la galería` | **ON** | Al desactivar, oculta videos de Biblioteca, Explorador, conteos, portadas, búsqueda y Visor (modo solo imágenes). |
+| **Reproducir en bucle por defecto** | `Repetir clips automáticamente al finalizar` | **OFF** | Inicializa el bucle desactivado por defecto; modificable al vuelo en el visor. |
+| **Iniciar silenciado** | `Comenzar la reproducción sin sonido` | **OFF** | Inicia los videos con audio activo por defecto; modificable al vuelo desde el visor. |
+
+```mermaid
+flowchart LR
+    CascadeItem["Video en Cascada (Miniatura + ▶)"] -- "Toque" --> PagerVideo["Visor Video (Paginado · ExoPlayer HW)"]
+    PagerVideo <-- "Toque simple" --> ImmersiveVideo["Inmersivo sin UI"]
+    PagerVideo -- "Doble toque izq/der" --> Seek["Feedback ±10s"]
+    PagerVideo -- "Códec no soportado" --> VideoError["Fallback español sin crash"]
+    PagerVideo -- "Swipe / Back / Background" --> Release["Pausa y libera decodificador"]
+```
 
 ---
 
 ## 3. User Review & Decisions (`Gate 1`)
 
-- **Date**: 2026-11-29
-- **Approved by User**: Pending
-- **Agreed Adjustments**:
-  - *(Awaiting Gate 1 review)*
+- **Date**: 2026-12-16
+- **Approved by User**: Approved *(Fase 8 / v2.4 Video Support)*
+- **Locked Decisions**:
+  1. **Dock inferior de video en Paginado (5 iconos)**: Ocultar el botón de cambio de modo de lectura (`Paginado / Cascada / Doble página`) cuando el elemento activo es un video, dejando únicamente `Play/Pausa`, `Silenciar/Sonido`, `Bucle`, `Detalles` y `Compartir`.
+  2. **Modo Cascada (Opción B — Bloqueada)**: Mantener tarjeta compacta de miniatura estática + `▶` + duración en Cascada (preservando el conteo de elementos de la carpeta), cambiando directamente a **Modo Paginado** en ese índice exacto al tocar.
+  3. **Valores por defecto en Ajustes → Video (Bloqueados)**: `Mostrar videos = ON`, `Reproducir en bucle por defecto = OFF`, `Iniciar silenciado = OFF`.

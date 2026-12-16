@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,6 +47,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,24 +75,92 @@ import com.edro08.vistra.domain.model.LooseThumbnailKey
 import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.SortOrder
+import com.edro08.vistra.domain.model.VideoThumbnailKey
+import com.edro08.vistra.domain.repository.VideoMetadataProvider
+import com.edro08.vistra.ui.theme.GeistMonoFontFamily
 import com.edro08.vistra.ui.theme.LocalVistraGradient
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
 import java.io.File
 
+val LocalVideoMetadataProvider = staticCompositionLocalOf<VideoMetadataProvider?> { null }
+
+@Composable
+fun rememberVideoDurationMs(
+    filePath: String,
+    lastModified: Long,
+    initialDurationMs: Long? = null,
+): Long? {
+    val provider = LocalVideoMetadataProvider.current
+    var durationMs by remember(filePath, lastModified, initialDurationMs) {
+        mutableStateOf(
+            initialDurationMs ?: provider?.peekDurationMs(filePath, lastModified),
+        )
+    }
+    LaunchedEffect(filePath, lastModified, provider) {
+        if (durationMs == null && provider != null) {
+            durationMs = provider.getDurationMs(filePath, lastModified)
+        }
+    }
+    return durationMs
+}
+
 fun CoverSource.toImageModel(): Any = when (this) {
     is CoverSource.FileCover -> LooseThumbnailKey(filePath, lastModified)
+    is CoverSource.VideoCover -> VideoThumbnailKey(filePath, lastModified)
     is CoverSource.CbzCover -> CbzPageKey(cbzPath, entryName, lastModified)
 }
 
 fun MediaItem.toImageModel(): Any = when (this) {
     is MediaItem.ImageFile -> File(path)
+    is MediaItem.VideoFile -> VideoThumbnailKey(path, lastModified)
     is MediaItem.CbzPage -> CbzPageKey(cbzPath, entryName, lastModified)
 }
 
 fun MediaItem.toThumbnailModel(): Any = when (this) {
     is MediaItem.ImageFile -> LooseThumbnailKey(path, lastModified)
+    is MediaItem.VideoFile -> VideoThumbnailKey(path, lastModified)
     is MediaItem.CbzPage -> CbzPageKey(cbzPath, entryName, lastModified)
+}
+
+/**
+ * Compact Geist OLED video duration pill (`▶ 0:14`, `▶ 1:05:22`) shown in the
+ * bottom-right corner of video thumbnails and album covers whose cover is a video.
+ */
+@Composable
+fun VideoDurationBadge(
+    durationMs: Long?,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(4.dp),
+        color = Color(0xD10D0D0F),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = "Video",
+                tint = VistraColors.TextPrimary,
+                modifier = Modifier.size(11.dp),
+            )
+            if (durationMs != null) {
+                Text(
+                    text = formatVideoDuration(durationMs),
+                    fontFamily = GeistMonoFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = VistraColors.TextPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 fun formatElementCount(count: Int): String = when {
@@ -283,6 +358,17 @@ fun AlbumCard(
                         .padding(6.dp),
                 )
             }
+
+            // Bottom-right video duration pill when folder cover is a video
+            if (cover is CoverSource.VideoCover) {
+                val durationMs = rememberVideoDurationMs(cover.filePath, cover.lastModified)
+                VideoDurationBadge(
+                    durationMs = durationMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(5.dp),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -344,6 +430,7 @@ fun DensePhotoGrid(
             key = { index, item ->
                 when (item) {
                     is MediaItem.ImageFile -> item.path
+                    is MediaItem.VideoFile -> item.path
                     is MediaItem.CbzPage -> "${item.cbzPath}#${item.entryName}#$index"
                 }
             },
@@ -369,6 +456,19 @@ fun DensePhotoGrid(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
+                if (item is MediaItem.VideoFile) {
+                    val durationMs = rememberVideoDurationMs(
+                        filePath = item.path,
+                        lastModified = item.lastModified,
+                        initialDurationMs = item.durationMs,
+                    )
+                    VideoDurationBadge(
+                        durationMs = durationMs,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(5.dp),
+                    )
+                }
                 if (isResume) {
                     OverlayTag(
                         text = "Pág. ${index + 1}",

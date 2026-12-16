@@ -16,4 +16,5 @@
     <string name="viewer_mode_pager">Paginado</string>
     <string name="viewer_mode_cascade">Cascada</string>
     <string name="share_chooser_title">Compartir imagen</string>
+    <string name="share_video_chooser_title">Compartir video</string>
 </resources>

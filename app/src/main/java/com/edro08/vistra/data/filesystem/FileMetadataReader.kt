@@ -1,6 +1,7 @@
 package com.edro08.vistra.data.filesystem
 
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.MediaMetadata
 import com.edro08.vistra.domain.repository.CbzReader
@@ -27,6 +28,25 @@ object FileMetadataReader {
                     heightPx = bounds?.second,
                     pageCount = null,
                     currentPage = null,
+                    durationMs = null,
+                    isVideo = false,
+                )
+            }
+
+            is MediaItem.VideoFile -> {
+                val videoInfo = readVideoInfo(File(item.path))
+                val format = (JunkFilter.extractExtension(item.name) ?: "video").uppercase()
+                MediaMetadata(
+                    name = item.name,
+                    path = item.path,
+                    format = format,
+                    sizeBytes = item.sizeBytes,
+                    widthPx = videoInfo?.widthPx,
+                    heightPx = videoInfo?.heightPx,
+                    pageCount = null,
+                    currentPage = null,
+                    durationMs = videoInfo?.durationMs ?: item.durationMs,
+                    isVideo = true,
                 )
             }
 
@@ -51,6 +71,8 @@ object FileMetadataReader {
                     heightPx = bounds?.second,
                     pageCount = totalPages,
                     currentPage = item.pageIndex + 1,
+                    durationMs = null,
+                    isVideo = false,
                 )
             }
         }
@@ -67,5 +89,35 @@ object FileMetadataReader {
                 null
             }
         }.getOrNull()
+    }
+
+    private data class VideoInfo(
+        val widthPx: Int?,
+        val heightPx: Int?,
+        val durationMs: Long?,
+    )
+
+    private fun readVideoInfo(file: File): VideoInfo? {
+        if (!file.isFile || !file.canRead()) return null
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val (w, h) = if (rawW != null && rawH != null && (rotation == 90 || rotation == 270)) {
+                rawH to rawW
+            } else {
+                rawW to rawH
+            }
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?.coerceAtLeast(0L)
+            VideoInfo(widthPx = w, heightPx = h, durationMs = durationMs)
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 }

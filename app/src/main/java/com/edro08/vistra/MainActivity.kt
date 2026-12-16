@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,6 +52,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.edro08.vistra.domain.model.CollectionType
 import com.edro08.vistra.domain.model.SortOrder
+import com.edro08.vistra.domain.sort.JunkFilter
+import com.edro08.vistra.ui.components.LocalVideoMetadataProvider
 import com.edro08.vistra.ui.explorer.ExplorerScreen
 import com.edro08.vistra.ui.explorer.ExplorerViewModel
 import com.edro08.vistra.ui.library.LibraryScreen
@@ -109,22 +112,13 @@ class MainActivity : ComponentActivity() {
             val appSettings by container.settingsRepository.observeSettings()
                 .collectAsState(initial = initialSettings)
             VistraTheme(gradientTheme = appSettings.gradientTheme) {
-                var isUnlocked by remember { mutableStateOf(!lockInitially) }
-                var authError by remember { mutableStateOf<String?>(null) }
-                if (!isUnlocked) {
-                    LaunchedEffect(Unit) {
-                        promptBiometricUnlock(
-                            onSuccess = {
-                                authError = null
-                                isUnlocked = true
-                            },
-                            onError = { msg -> authError = msg },
-                        )
-                    }
-                    BiometricLockGate(
-                        errorMessage = authError,
-                        onUnlockClick = {
-                            authError = null
+                CompositionLocalProvider(
+                    LocalVideoMetadataProvider provides container.videoMetadataProvider,
+                ) {
+                    var isUnlocked by remember { mutableStateOf(!lockInitially) }
+                    var authError by remember { mutableStateOf<String?>(null) }
+                    if (!isUnlocked) {
+                        LaunchedEffect(Unit) {
                             promptBiometricUnlock(
                                 onSuccess = {
                                     authError = null
@@ -132,16 +126,29 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onError = { msg -> authError = msg },
                             )
-                        },
-                    )
-                } else {
-                    VistraApp(
-                        container = container,
-                        externalViewUri = pendingExternalUri,
-                        onConsumeExternalUri = { pendingExternalUri = null },
-                        resolveExternalUri = { uri -> stageOrResolveExternalUri(uri) },
-                        onRequestAllFilesPermission = { openAllFilesAccessSettings() },
-                    )
+                        }
+                        BiometricLockGate(
+                            errorMessage = authError,
+                            onUnlockClick = {
+                                authError = null
+                                promptBiometricUnlock(
+                                    onSuccess = {
+                                        authError = null
+                                        isUnlocked = true
+                                    },
+                                    onError = { msg -> authError = msg },
+                                )
+                            },
+                        )
+                    } else {
+                        VistraApp(
+                            container = container,
+                            externalViewUri = pendingExternalUri,
+                            onConsumeExternalUri = { pendingExternalUri = null },
+                            resolveExternalUri = { uri -> stageOrResolveExternalUri(uri) },
+                            onRequestAllFilesPermission = { openAllFilesAccessSettings() },
+                        )
+                    }
                 }
             }
         }
@@ -200,14 +207,15 @@ class MainActivity : ComponentActivity() {
                 val isCbz = path.endsWith(".cbz", ignoreCase = true)
                 return@withContext path to isCbz
             }
-            val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            val rawName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
                 ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
                 ?: "external_media"
-            val mime = contentResolver.getType(uri).orEmpty()
-            val isCbz = displayName.endsWith(".cbz", ignoreCase = true) ||
-                mime.contains("comicbook", ignoreCase = true) ||
-                mime.contains("cbz", ignoreCase = true)
+            val mime = contentResolver.getType(uri).orEmpty().lowercase()
+            val isCbz = rawName.endsWith(".cbz", ignoreCase = true) ||
+                mime.contains("comicbook") ||
+                mime.contains("cbz")
+            val displayName = ensureMediaExtension(rawName, mime, isCbz)
             val dir = File(cacheDir, "external_view").apply {
                 mkdirs()
                 listFiles()?.forEach { runCatching { it.delete() } }
@@ -218,6 +226,29 @@ class MainActivity : ComponentActivity() {
             } ?: return@withContext null
             outFile.absolutePath to isCbz
         }
+
+    private fun ensureMediaExtension(rawName: String, mime: String, isCbz: Boolean): String {
+        if (isCbz) {
+            return if (rawName.endsWith(".cbz", ignoreCase = true)) rawName else "$rawName.cbz"
+        }
+        if (JunkFilter.isSupportedImageExtension(rawName) || JunkFilter.isSupportedVideoExtension(rawName)) {
+            return rawName
+        }
+        val inferred = when {
+            mime == "video/mp4" -> ".mp4"
+            mime == "video/webm" -> ".webm"
+            mime == "video/quicktime" -> ".mov"
+            mime == "video/x-matroska" -> ".mkv"
+            mime.startsWith("video/") -> ".mp4"
+            mime == "image/png" -> ".png"
+            mime == "image/webp" -> ".webp"
+            mime == "image/gif" -> ".gif"
+            mime == "image/avif" -> ".avif"
+            mime.startsWith("image/") -> ".jpg"
+            else -> ""
+        }
+        return rawName + inferred
+    }
 
     private fun openAllFilesAccessSettings() {
         val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
@@ -411,6 +442,7 @@ private fun VistraApp(
                             rootPath = currentRoute.rootPath,
                             currentPath = currentRoute.currentPath,
                             isCbz = currentRoute.isCbz,
+                            settingsRepository = container.settingsRepository,
                         ) to LazyGridState()
                     }
                 }

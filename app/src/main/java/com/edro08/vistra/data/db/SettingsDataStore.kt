@@ -21,6 +21,9 @@ class SettingsDataStore(private val context: Context) {
     private val defaultViewerKey = stringPreferencesKey("default_viewer_mode")
     private val cacheCapBytesKey = longPreferencesKey("cache_cap_bytes")
     private val showHiddenFilesKey = booleanPreferencesKey("show_hidden_files")
+    private val showVideosKey = booleanPreferencesKey("show_videos")
+    private val videoLoopDefaultKey = booleanPreferencesKey("video_loop_default")
+    private val videoMuteDefaultKey = booleanPreferencesKey("video_mute_default")
     private val biometricLockKey = booleanPreferencesKey("biometric_lock_enabled")
     private val gradientThemeKey = stringPreferencesKey("gradient_theme")
 
@@ -35,6 +38,9 @@ class SettingsDataStore(private val context: Context) {
 
         val cap = prefs[cacheCapBytesKey] ?: AppSettings.DEFAULT_CACHE_CAP_BYTES
         val showHidden = prefs[showHiddenFilesKey] ?: true
+        val showVideos = prefs[showVideosKey] ?: true
+        val videoLoopDefault = prefs[videoLoopDefaultKey] ?: false
+        val videoMuteDefault = prefs[videoMuteDefaultKey] ?: false
         val biometricLock = prefs[biometricLockKey] ?: false
         val gradient = prefs[gradientThemeKey]?.let { raw ->
             runCatching { PixelGradientTheme.valueOf(raw) }.getOrNull()
@@ -44,6 +50,9 @@ class SettingsDataStore(private val context: Context) {
             defaultViewerMode = viewer,
             cacheCapBytes = cap,
             showHiddenFiles = showHidden,
+            showVideos = showVideos,
+            videoLoopDefault = videoLoopDefault,
+            videoMuteDefault = videoMuteDefault,
             biometricLockEnabled = biometricLock,
             gradientTheme = gradient,
         )
@@ -70,6 +79,24 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setShowHiddenFiles(show: Boolean) {
         context.vistraSettingsDataStore.edit { prefs ->
             prefs[showHiddenFilesKey] = show
+        }
+    }
+
+    suspend fun setShowVideos(show: Boolean) {
+        context.vistraSettingsDataStore.edit { prefs ->
+            prefs[showVideosKey] = show
+        }
+    }
+
+    suspend fun setVideoLoopDefault(loop: Boolean) {
+        context.vistraSettingsDataStore.edit { prefs ->
+            prefs[videoLoopDefaultKey] = loop
+        }
+    }
+
+    suspend fun setVideoMuteDefault(mute: Boolean) {
+        context.vistraSettingsDataStore.edit { prefs ->
+            prefs[videoMuteDefaultKey] = mute
         }
     }
 

@@ -49,5 +49,26 @@
   - [x] Fijar favoritos arriba en Biblioteca.
   - [x] Bloqueo biométrico opcional (acceso a la app con `BiometricPrompt` nativo).
   - [x] Apertura directa desde gestores externos (`ACTION_VIEW` para imágenes y `.cbz`).
+- **Fase 8 — Soporte de Video ("Semi Reproductor" con Media3 ExoPlayer · v2.4)**:
+  - **8.1 Dependencias, Dominio, Ajustes, Escáner y SQLite (v4)**:
+    - [x] Añadir Jetpack Media3 (`androidx.media3:media3-exoplayer:1.11.1` y `media3-ui-compose:1.11.1`) en `gradle/libs.versions.toml` y `app/build.gradle.kts` (sin módulos de red ni FFmpeg; descarga inicial en caché Gradle y verificación de ausencia de `INTERNET`).
+    - [x] Extender `JunkFilter` con `supportedVideoExtensions` (`.mp4`, `.webm`, `.mov`, `.mkv`), `isSupportedVideoExtension`, `isValidVideoFileName`, `isValidMediaFileName(fileName, includeVideos)`, manteniendo `isValidCbzImageEntry` estrictamente solo imágenes.
+    - [x] Extender modelos de dominio (`MediaKind`, `MediaItem.VideoFile`, `CoverSource.VideoCover`, `VideoThumbnailKey`, `MediaMetadata.durationMs/isVideo`, `AppSettings`: `showVideos = true`, `videoLoopDefault = false`, `videoMuteDefault = false`) e interfaces (`LibraryRepository.getLooseMedia`, `SettingsRepository`, `ShareHelper`, `VideoMetadataProvider`).
+    - [x] Persistir preferencias de video en `SettingsDataStore` y añadir sección **"Video"** en `SettingsScreen` / `SettingsViewModel` (reindexando al alternar `Mostrar videos`).
+    - [x] Actualizar `IncrementalScanner` (soporte `includeVideos` y portadas `CoverSource.VideoCover` en orden natural) y migrar `VistraDatabase` v3 -> v4 añadiendo `video_metadata_cache` (`VideoMetadataCacheDao`) y soporte `coverKind = "VIDEO"`.
+  - **8.2 Miniaturas de Video, Caché de Duración y Badges en Biblioteca / Explorador**:
+    - [x] Implementar `VideoDurationCache` (RAM + SQLite + `MediaMetadataRetriever` acotado en `Dispatchers.IO`) y `VideoThumbnailFetcher` + `VideoThumbnailKeyer` integrados en `VistraImageLoaderFactory` usando el `DiskCache` acotado existente.
+    - [x] Implementar `VideoDurationBadge` (píldora Geist OLED `▶ 0:14` / `▶ 1:05:22`) y formato de duración en `ui/components/`.
+    - [x] Integrar miniaturas de video, portadas de carpetas con video (incluyendo carpetas solo de video) y badges en `LibraryScreen`, `ExplorerScreen`, `AlbumCard` y `DensePhotoGrid` respetando orden natural y por fecha.
+  - **8.3 Componente Interno de Video, Visor Unificado, Detalles/Compartir y `ACTION_VIEW`**:
+    - [x] Crear paquete aislado `ui/viewer/video/` (`VideoPlayerController`, `VideoPlayerPage`, `VideoControlsDock`, `CascadeVideoCard`) con `ExoPlayer` + `PlayerSurface` (`SURFACE_TYPE_TEXTURE_VIEW`), ciclo de vida estricto (pausa/liberación al deslizar, `ON_PAUSE`/`ON_STOP` y `onDispose`), controles Geist OLED de 5 iconos (ocultando selector de modo de lectura en videos), scrubber interactivo, doble toque ±10s sin conflicto con `HorizontalPager`, y tarjeta de error en español (`"No se pudo reproducir el video"`).
+    - [x] Integrar videos en `ViewerScreen` / `ViewerViewModel`: Paginado mixto, Cascada Opción B (tarjeta estática con `▶` + duración que salta a Paginado en ese índice al tocar), Doble página (`DoublePageSpreadBuilder`: video siempre solo a ancho completo) y precarga adyacente.
+    - [x] Extender `FileMetadataReader` (resolución con rotación + duración vía `MediaMetadataRetriever`), `DetailsBottomSheet` (fila `Duración`) y `AndroidShareHelper` (`video/*` vía `FileProvider`).
+    - [x] Añadir `<data android:mimeType="video/*" />` en `AndroidManifest.xml` y resolver URIs `video/*` en `MainActivity` / `ViewerViewModel`.
+  - **8.4 Pruebas Unitarias, Build Debug/Release (R8) y Verificación de Portabilidad**:
+    - [x] Añadir y actualizar pruebas unitarias JVM (`JunkFilterTest`, `NaturalSortComparatorTest`, `ZipFileCbzReaderTest`, `IncrementalScannerTest`, `DoublePageSpreadBuilderTest`, `VideoDurationFormatterTest`, `ViewModelTests`).
+    - [x] Ejecutar `./gradlew testDebugUnitTest assembleDebug assembleRelease --no-daemon`, verificar manifiesto combinado (sin `INTERNET`, con `ACTION_VIEW video/*`, sin librerías FFmpeg) y confirmar `audit-paths.ps1` con código de salida `0`.
+  - **8.5 Revisión Técnica y QA**:
+    - [x] Revisión de código y arquitectura (`code-review.md`: `STATUS: PASS` en `Retry #1` tras corregir `[CR-01]`–`[CR-03]`, `Gate 3` aprobado) y QA independiente (`qa-report.md`: `STATUS: PASS`, 29/29 unit tests).
 
 ## ⚪ Fases planificadas (v2)

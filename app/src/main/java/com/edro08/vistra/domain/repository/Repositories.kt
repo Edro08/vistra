@@ -43,7 +43,7 @@ interface LibraryRepository {
     suspend fun refreshAll(forceFullScan: Boolean = false)
     suspend fun refreshRoot(rootPath: String, forceFullScan: Boolean = false)
 
-    suspend fun getLooseImages(folderPath: String, sortOrder: SortOrder): List<MediaItem.ImageFile>
+    suspend fun getLooseMedia(folderPath: String, sortOrder: SortOrder): List<MediaItem>
     suspend fun getCbzPages(cbzPath: String): List<MediaItem.CbzPage>
 
     suspend fun getCbzLastPage(cbzPath: String): Int
@@ -65,6 +65,9 @@ interface SettingsRepository {
     suspend fun setDefaultViewerMode(mode: ViewerMode)
     suspend fun setCacheCapBytes(capBytes: Long)
     suspend fun setShowHiddenFiles(show: Boolean)
+    suspend fun setShowVideos(show: Boolean)
+    suspend fun setVideoLoopDefault(loop: Boolean)
+    suspend fun setVideoMuteDefault(mute: Boolean)
     suspend fun setBiometricLockEnabled(enabled: Boolean)
     suspend fun setGradientTheme(theme: PixelGradientTheme)
     suspend fun getCacheUsageBytes(): Long
@@ -72,6 +75,19 @@ interface SettingsRepository {
 }
 
 interface ShareHelper {
-    fun shareLooseImage(filePath: String)
+    fun shareLooseMedia(filePath: String)
     fun shareCbzPage(cbzPath: String, entryName: String)
+}
+
+interface VideoMetadataProvider {
+    suspend fun getDurationMs(filePath: String, lastModified: Long): Long?
+    fun peekDurationMs(filePath: String, lastModified: Long): Long?
+    suspend fun putMetadata(
+        filePath: String,
+        lastModified: Long,
+        durationMs: Long,
+        widthPx: Int?,
+        heightPx: Int?,
+    )
+    fun clearMemoryCache()
 }

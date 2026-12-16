@@ -9,6 +9,7 @@ import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import com.edro08.vistra.domain.model.AppSettings
 import com.edro08.vistra.domain.repository.CbzReader
+import com.edro08.vistra.domain.repository.VideoMetadataProvider
 import kotlinx.coroutines.Dispatchers
 import okio.Path.Companion.toOkioPath
 import java.io.File
@@ -21,6 +22,7 @@ object VistraImageLoaderFactory {
     fun create(
         context: Context,
         cbzReader: CbzReader,
+        videoMetadataProvider: VideoMetadataProvider? = null,
         configuredCapBytes: Long = AppSettings.DEFAULT_CACHE_CAP_BYTES,
     ): ImageLoader {
         val cacheDir = File(context.cacheDir, IMAGE_CACHE_DIR).apply { mkdirs() }
@@ -34,6 +36,8 @@ object VistraImageLoaderFactory {
                 add(CbzPageFetcher.Factory(cbzReader))
                 add(LooseThumbnailKeyer())
                 add(LooseThumbnailFetcher.Factory())
+                add(VideoThumbnailKeyer())
+                add(VideoThumbnailFetcher.Factory(videoMetadataProvider))
                 add(AnimatedImageDecoder.Factory())
             }
             .memoryCache {

@@ -6,6 +6,7 @@ import com.edro08.vistra.domain.model.MediaCollection
 import com.edro08.vistra.domain.model.MediaItem
 import com.edro08.vistra.domain.model.SortOrder
 import com.edro08.vistra.domain.repository.LibraryRepository
+import com.edro08.vistra.domain.repository.SettingsRepository
 import com.edro08.vistra.domain.sort.NaturalSortComparator
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -17,9 +18,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -33,7 +37,7 @@ data class ExplorerUiState(
     val sortOrder: SortOrder = SortOrder.NAME_ASC,
     val childCollections: List<MediaCollection> = emptyList(),
     val flattenedCollections: List<MediaCollection> = emptyList(),
-    val looseImages: List<MediaItem.ImageFile> = emptyList(),
+    val looseMedia: List<MediaItem> = emptyList(),
     val cbzPages: List<MediaItem.CbzPage> = emptyList(),
     val cbzResumePageIndex: Int? = null,
     val isScanning: Boolean = false,
@@ -45,12 +49,13 @@ class ExplorerViewModel(
     val rootPath: String,
     val currentPath: String,
     val isCbz: Boolean,
+    private val settingsRepository: SettingsRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val sortOrder = MutableStateFlow(SortOrder.NAME_ASC)
     private val explorationMode = MutableStateFlow(ExplorationMode.STRUCTURED)
-    private val looseImages = MutableStateFlow<List<MediaItem.ImageFile>>(emptyList())
+    private val looseMedia = MutableStateFlow<List<MediaItem>>(emptyList())
     private val cbzPages = MutableStateFlow<List<MediaItem.CbzPage>>(emptyList())
     private val cbzResumePage = MutableStateFlow<Int?>(null)
 
@@ -73,7 +78,7 @@ class ExplorerViewModel(
         sortOrder,
         childCollectionsFlow,
         flattenedCollectionsFlow,
-        looseImages,
+        looseMedia,
         cbzPages,
         cbzResumePage,
         libraryRepository.observeScanningState(),
@@ -85,7 +90,7 @@ class ExplorerViewModel(
         @Suppress("UNCHECKED_CAST")
         val flattened = values[3] as List<MediaCollection>
         @Suppress("UNCHECKED_CAST")
-        val loose = values[4] as List<MediaItem.ImageFile>
+        val loose = values[4] as List<MediaItem>
         @Suppress("UNCHECKED_CAST")
         val pages = values[5] as List<MediaItem.CbzPage>
         val resume = values[6] as Int?
@@ -107,7 +112,7 @@ class ExplorerViewModel(
                     col
                 }
             },
-            looseImages = loose,
+            looseMedia = loose,
             cbzPages = pages,
             cbzResumePageIndex = resume,
             isScanning = scanning,
@@ -126,6 +131,20 @@ class ExplorerViewModel(
 
     init {
         loadInitialData()
+        observeMediaVisibilitySettings()
+    }
+
+    private fun observeMediaVisibilitySettings() {
+        if (isCbz || settingsRepository == null) return
+        scope.launch {
+            settingsRepository.observeSettings()
+                .map { it.showVideos to it.showHiddenFiles }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    looseMedia.value = libraryRepository.getLooseMedia(currentPath, sortOrder.value)
+                }
+        }
     }
 
     private fun loadInitialData() {
@@ -140,7 +159,7 @@ class ExplorerViewModel(
                 if (savedMode != null) {
                     explorationMode.value = savedMode
                 }
-                looseImages.value = libraryRepository.getLooseImages(currentPath, sortOrder.value)
+                looseMedia.value = libraryRepository.getLooseMedia(currentPath, sortOrder.value)
             }
         }
     }
@@ -166,17 +185,17 @@ class ExplorerViewModel(
         if (sortOrder.value == order) return
         sortOrder.value = order
         if (!isCbz) {
-            val current = looseImages.value
+            val current = looseMedia.value
             if (current.isNotEmpty()) {
-                looseImages.value = sortLooseImages(current, order)
+                looseMedia.value = sortLooseMedia(current, order)
             }
         }
     }
 
-    private fun sortLooseImages(
-        list: List<MediaItem.ImageFile>,
+    private fun sortLooseMedia(
+        list: List<MediaItem>,
         order: SortOrder,
-    ): List<MediaItem.ImageFile> = when (order) {
+    ): List<MediaItem> = when (order) {
         SortOrder.NAME_ASC -> list.sortedWith { a, b ->
             NaturalSortComparator.compare(a.name, b.name)
         }
@@ -184,11 +203,11 @@ class ExplorerViewModel(
             NaturalSortComparator.compare(b.name, a.name)
         }
         SortOrder.DATE_DESC -> list.sortedWith(
-            compareByDescending<MediaItem.ImageFile> { it.lastModified }
+            compareByDescending<MediaItem> { it.lastModified }
                 .thenComparator { a, b -> NaturalSortComparator.compare(a.name, b.name) },
         )
         SortOrder.DATE_ASC -> list.sortedWith(
-            compareBy<MediaItem.ImageFile> { it.lastModified }
+            compareBy<MediaItem> { it.lastModified }
                 .thenComparator { a, b -> NaturalSortComparator.compare(a.name, b.name) },
         )
     }
@@ -197,7 +216,7 @@ class ExplorerViewModel(
         scope.launch {
             libraryRepository.refreshRoot(rootPath, forceFullScan = true)
             if (!isCbz) {
-                looseImages.value = libraryRepository.getLooseImages(currentPath, sortOrder.value)
+                looseMedia.value = libraryRepository.getLooseMedia(currentPath, sortOrder.value)
             }
         }
     }
