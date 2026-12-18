@@ -9,10 +9,10 @@
     <link rel="stylesheet" href="../vistra-app.css" />
   </head>
   <body class="mockup-screen vistra-oled">
-    <!-- SUB-STATE 1: CONTROLS VISIBLE (PAGER MODE) -->
+    <!-- SUB-STATE 1: CONTROLS VISIBLE (PAGER MODE - IMAGE) -->
     <section
       data-state-view="default"
-      data-state-label="1. Controles visibles"
+      data-state-label="1. Imagen (Paginado)"
       style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; background: #000000;"
     >
       <div class="viewer-overlay-top">
@@ -196,10 +196,344 @@
       </div>
     </section>
 
-    <!-- SUB-STATE 3: VERTICAL CASCADE MODE -->
+      <!-- SUB-STATE 3: VIDEO (PAGER MODE · SEMI REPRODUCTOR v2.4) -->
+    <section
+      data-state-view="video-pager"
+      data-state-label="3. Video (Paginado)"
+      style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; background: #000000;"
+    >
+      <div class="viewer-overlay-top">
+        <a
+          class="icon-circle-btn"
+          href="02-explorador.html"
+          title="Volver"
+          aria-label="Volver"
+        >
+          ←
+        </a>
+
+        <button
+          type="button"
+          class="viewer-title-pill"
+          style="color: inherit; cursor: pointer"
+          data-set-state="go-to-page"
+          title="Ir a elemento"
+        >
+          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
+            .Extras · 2.mp4
+          </span>
+          <span class="muted" style="font-size: 12px; flex-shrink: 0">2 / 12 ▾</span>
+        </button>
+      </div>
+
+      <div class="viewer-stage" style="cursor: default">
+        <div class="viewer-artwork" style="padding: 16px">
+          <div class="video-frame-mock">
+            <div class="row">
+              <span class="badge" style="background: rgba(13, 13, 15, 0.72); border: 1px solid rgba(255,255,255,0.2); color: #e4e4e7">
+                2.mp4 · 1080p
+              </span>
+              <span id="mock-video-status" class="muted" style="font-size: 11px">
+                Reproduciendo
+              </span>
+            </div>
+
+            <!-- Interactive ±10s double-tap seek preview pills -->
+            <button
+              type="button"
+              id="mock-seek-back"
+              class="video-seek-badge is-left"
+              title="Doble toque izquierdo: -10s"
+              aria-label="Retroceder 10 segundos"
+            >
+              ↺ -10s
+            </button>
+
+            <button
+              type="button"
+              id="mock-center-play"
+              class="video-center-play-btn"
+              title="Reproducir / Pausar"
+              aria-label="Reproducir o pausar video"
+            >
+              <svg id="mock-center-icon-pause" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+              <svg id="mock-center-icon-play" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display: none" aria-hidden="true">
+                <polygon points="7,4 20,12 7,20"></polygon>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="mock-seek-fwd"
+              class="video-seek-badge is-right"
+              title="Doble toque derecho: +10s"
+              aria-label="Avanzar 10 segundos"
+            >
+              +10s ↻
+            </button>
+
+            <div class="row" style="font-size: 10px; color: var(--text-muted)">
+              <span>Media3 ExoPlayer (HW)</span>
+              <span>Auto-oculta 3s · Toque: UI</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Geist OLED Video Bottom Overlay — Variante 3 (Scrubber Libre + Dock compacto D) -->
+      <div class="video-bottom-dock" role="toolbar" aria-label="Controles de video">
+        <div class="video-scrubber-block">
+          <input
+            type="range"
+            id="mock-video-scrubber"
+            class="video-scrubber"
+            min="0"
+            max="18"
+            value="4"
+            aria-label="Línea de tiempo del video"
+          />
+          <div class="video-timecode-row">
+            <span id="mock-video-time">0:04</span>
+            <span>0:18</span>
+          </div>
+        </div>
+
+        <div class="video-dock-pill-wrap">
+          <div class="video-controls-row">
+            <button
+              type="button"
+              id="mock-bar-play"
+              class="viewer-pill-icon-btn"
+              title="Reproducir / Pausar"
+              aria-label="Reproducir o pausar"
+            >
+              <svg id="mock-bar-icon-pause" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+              <svg id="mock-bar-icon-play" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="display: none" aria-hidden="true">
+                <polygon points="7,4 20,12 7,20"></polygon>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="mock-mute-btn"
+              class="viewer-pill-icon-btn"
+              title="Silenciar / Activar sonido"
+              aria-label="Silenciar o activar sonido"
+            >
+              <svg id="mock-icon-sound" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+                <path d="M19 5a9 9 0 0 1 0 14"></path>
+              </svg>
+              <svg id="mock-icon-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="mock-loop-btn"
+              class="viewer-pill-icon-btn"
+              title="Alternar bucle"
+              aria-label="Alternar bucle"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="17 1 21 5 17 9"></polyline>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                <polyline points="7 23 3 19 7 15"></polyline>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+              </svg>
+            </button>
+
+            <span class="video-dock-divider" aria-hidden="true"></span>
+
+            <button
+              type="button"
+              class="viewer-pill-icon-btn"
+              data-set-state="video-details"
+              title="Detalles del video"
+              aria-label="Detalles del video"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 16v-4"></path>
+                <path d="M12 8h.01"></path>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="viewer-pill-icon-btn"
+              data-set-state="share"
+              title="Compartir video"
+              aria-label="Compartir video"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                <polyline points="16 6 12 2 8 6"></polyline>
+                <line x1="12" y1="2" x2="12" y2="15"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUB-STATE 4: VIDEO IN CASCADE MODE (STATIC THUMBNAIL + PLAY OVERLAY) -->
+    <section
+      data-state-view="video-cascade"
+      data-state-label="4. Video (Cascada)"
+      style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; background: #000000; overflow: hidden;"
+    >
+      <div class="viewer-overlay-top">
+        <a class="icon-circle-btn" href="02-explorador.html" aria-label="Volver">←</a>
+        <button
+          type="button"
+          class="viewer-title-pill"
+          style="color: inherit; cursor: pointer"
+          data-set-state="go-to-page"
+        >
+          <span>.Extras</span>
+          <span class="muted" style="font-size: 12px">2 / 12 · Cascada ▾</span>
+        </button>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; padding: 64px 14px 86px; display: flex; flex-direction: column; gap: 8px;">
+        <div class="viewer-page-mock" style="max-width: 100%; aspect-ratio: 4/3;">
+          <span class="badge" style="align-self: flex-start; background: rgba(0,0,0,0.5); color: #e4e4e7">
+            1.jpg
+          </span>
+          <div style="text-align: center; font-weight: 700; font-size: 18px">Imagen 1</div>
+          <span class="muted" style="font-size: 11px">Feed mixto (imágenes + videos)</span>
+        </div>
+
+        <button
+          type="button"
+          class="cascade-video-card"
+          data-set-state="video-pager"
+          title="Toca para abrir reproducción enfocada"
+          aria-label="Reproducir 2.mp4 (0:14)"
+        >
+          <span class="badge" style="align-self: flex-start; background: rgba(13,13,15,0.75); border: 1px solid rgba(255,255,255,0.2); color: #e4e4e7">
+            2.mp4
+          </span>
+
+          <span class="video-center-play-btn" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="7,4 20,12 7,20"></polygon>
+            </svg>
+          </span>
+
+          <span class="muted" style="font-size: 10px">Sin autoplay simultáneo · Toca para reproducir</span>
+
+          <span class="video-duration-badge">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><polygon points="2,1 11,6 2,11"></polygon></svg>
+            0:14
+          </span>
+        </button>
+
+        <div class="viewer-page-mock" style="max-width: 100%; aspect-ratio: 4/3; background: linear-gradient(155deg, #162436, #1d3557)">
+          <span class="badge" style="align-self: flex-start; background: rgba(0,0,0,0.5); color: #e4e4e7">
+            3.png
+          </span>
+          <div style="text-align: center; font-weight: 700; font-size: 18px">Imagen 3</div>
+          <span class="muted" style="font-size: 11px">Desplazamiento vertical fluido</span>
+        </div>
+      </div>
+
+      <div class="viewer-overlay-bottom" role="toolbar" aria-label="Controles del visor">
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="video-pager"
+          title="Cambiar a modo paginado"
+          aria-label="Cambiar a modo paginado"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <path d="M9 12h6"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="video-details"
+          title="Detalles"
+          aria-label="Detalles"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 16v-4"></path>
+            <path d="M12 8h.01"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="viewer-pill-icon-btn"
+          data-set-state="share"
+          title="Compartir"
+          aria-label="Compartir"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+            <polyline points="16 6 12 2 8 6"></polyline>
+            <line x1="12" y1="2" x2="12" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- SUB-STATE 5: VIDEO UNSUPPORTED CODEC / ERROR FALLBACK -->
+    <section
+      data-state-view="video-error"
+      data-state-label="5. Video (Error)"
+      style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; background: #000000;"
+    >
+      <div class="viewer-overlay-top">
+        <a class="icon-circle-btn" href="02-explorador.html" aria-label="Volver">←</a>
+        <div class="viewer-title-pill">
+          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">11.mkv</span>
+          <span class="muted" style="font-size: 12px; flex-shrink: 0">11 / 12</span>
+        </div>
+      </div>
+
+      <div class="viewer-stage" style="cursor: default; padding: 18px">
+        <div class="video-error-card">
+          <div class="video-error-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+          <strong style="font-size: 14px">No se pudo reproducir el video</strong>
+          <p class="muted" style="margin: 0; font-size: 12px; line-height: 1.45">
+            El formato o códec de <code>11.mkv</code> no es compatible con el decodificador de hardware del dispositivo.
+          </p>
+          <div style="display: flex; gap: 8px; margin-top: 4px">
+            <button type="button" class="pill-btn" data-set-state="video-details">
+              Ver detalles
+            </button>
+            <button type="button" class="pill-btn" data-set-state="video-pager">
+              Volver al video
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUB-STATE 6: VERTICAL CASCADE MODE (CBZ / IMAGES) -->
     <section
       data-state-view="cascade"
-      data-state-label="3. Modo Cascada"
+      data-state-label="6. Cascada (CBZ)"
       style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; background: #000000; overflow: hidden;"
     >
       <div class="viewer-overlay-top">
@@ -305,10 +639,10 @@
       </div>
     </section>
 
-    <!-- SUB-STATE 4: DOUBLE-PAGE SPREAD MODE (VISTRA V2) -->
+    <!-- SUB-STATE 7: DOUBLE-PAGE SPREAD MODE (VISTRA V2) -->
     <section
       data-state-view="double-page"
-      data-state-label="4. Doble página"
+      data-state-label="7. Doble página"
       style="flex: 1 1 auto; display: flex; flex-direction: column; position: relative; background: #000000;"
     >
       <div class="viewer-overlay-top">
@@ -448,11 +782,11 @@
       </div>
     </section>
 
-    <!-- SUB-STATE 5: GO TO PAGE SLIDER SHEET (VISTRA V2) -->
+    <!-- SUB-STATE 8: GO TO PAGE SLIDER SHEET (VISTRA V2) -->
     <div
       class="mockup-overlay"
       data-state-view="go-to-page"
-      data-state-label="5. Ir a página (Sheet)"
+      data-state-label="8. Ir a página"
       data-state-overlay="true"
     >
       <div class="vistra-sheet">
@@ -496,11 +830,11 @@
       </div>
     </div>
 
-    <!-- SUB-STATE 6: DETAILS BOTTOM SHEET -->
+    <!-- SUB-STATE 9: DETAILS BOTTOM SHEET (IMAGE) -->
     <div
       class="mockup-overlay"
       data-state-view="details"
-      data-state-label="6. Detalles (Sheet)"
+      data-state-label="9. Detalles (Imagen)"
       data-state-overlay="true"
     >
       <div class="vistra-sheet">
@@ -548,11 +882,67 @@
       </div>
     </div>
 
-    <!-- SUB-STATE 7: NATIVE ANDROID SHARE SHEET -->
+    <!-- SUB-STATE 10: DETAILS BOTTOM SHEET (VIDEO v2.4) -->
+    <div
+      class="mockup-overlay"
+      data-state-view="video-details"
+      data-state-label="10. Detalles (Video)"
+      data-state-overlay="true"
+    >
+      <div class="vistra-sheet">
+        <div class="mockup-sheet-handle"></div>
+        <div class="row">
+          <strong>Detalles del video</strong>
+          <button
+            type="button"
+            class="icon-circle-btn"
+            style="width: 30px; height: 30px; font-size: 13px"
+            data-set-state="video-pager"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="settings-group" style="margin-bottom: 0">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-sub">Nombre</div>
+              <div class="settings-row-title">2.mp4</div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-sub">Ruta local</div>
+              <div class="settings-row-title" style="font-size: 12px; font-family: var(--font-mono)">
+                Download › Vistra › .Extras › 2.mp4
+              </div>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="muted" style="font-size: 13px">Resolución</span>
+            <span style="font-size: 13px; font-weight: 600">1920 × 1080 px</span>
+          </div>
+          <div class="settings-row">
+            <span class="muted" style="font-size: 13px">Duración</span>
+            <span style="font-size: 13px; font-weight: 600">0:18</span>
+          </div>
+          <div class="settings-row">
+            <span class="muted" style="font-size: 13px">Tamaño</span>
+            <span style="font-size: 13px; font-weight: 600">14.2 MB</span>
+          </div>
+          <div class="settings-row">
+            <span class="muted" style="font-size: 13px">Formato</span>
+            <span style="font-size: 13px; font-weight: 600">MP4</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUB-STATE 11: NATIVE ANDROID SHARE SHEET -->
     <div
       class="mockup-overlay"
       data-state-view="share"
-      data-state-label="7. Compartir (Android)"
+      data-state-label="11. Compartir"
       data-state-overlay="true"
     >
       <div class="vistra-sheet">
@@ -589,5 +979,120 @@
     </div>
 
     <script src="../mockup-shell.js"></script>
+    <script>
+      (function () {
+        const scrubber = document.getElementById("mock-video-scrubber");
+        const timeEl = document.getElementById("mock-video-time");
+        const statusEl = document.getElementById("mock-video-status");
+        const centerPlayBtn = document.getElementById("mock-center-play");
+        const barPlayBtn = document.getElementById("mock-bar-play");
+        const muteBtn = document.getElementById("mock-mute-btn");
+        const loopBtn = document.getElementById("mock-loop-btn");
+        const seekBackBtn = document.getElementById("mock-seek-back");
+        const seekFwdBtn = document.getElementById("mock-seek-fwd");
+
+        if (!scrubber || !timeEl) return;
+
+        let isPlaying = true;
+        let isMuted = false;
+        let isLooping = false;
+        const totalSec = 18;
+
+        function fmt(sec) {
+          const s = Math.max(0, Math.min(totalSec, Math.round(sec)));
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return m + ":" + (r < 10 ? "0" : "") + r;
+        }
+
+        function syncUi() {
+          const val = Number(scrubber.value) || 0;
+          timeEl.textContent = fmt(val);
+
+          const cPause = document.getElementById("mock-center-icon-pause");
+          const cPlay = document.getElementById("mock-center-icon-play");
+          const bPause = document.getElementById("mock-bar-icon-pause");
+          const bPlay = document.getElementById("mock-bar-icon-play");
+          if (centerPlayBtn) {
+            centerPlayBtn.style.display = isPlaying ? "none" : "inline-flex";
+          }
+          if (cPause && cPlay) {
+            cPause.style.display = isPlaying ? "" : "none";
+            cPlay.style.display = isPlaying ? "none" : "";
+          }
+          if (bPause && bPlay) {
+            bPause.style.display = isPlaying ? "" : "none";
+            bPlay.style.display = isPlaying ? "none" : "";
+          }
+
+          const iconSound = document.getElementById("mock-icon-sound");
+          const iconMuted = document.getElementById("mock-icon-muted");
+          if (iconSound && iconMuted) {
+            iconSound.style.display = isMuted ? "none" : "";
+            iconMuted.style.display = isMuted ? "" : "none";
+          }
+          if (muteBtn) muteBtn.classList.toggle("is-toggled", isMuted);
+          if (loopBtn) loopBtn.classList.toggle("is-toggled", isLooping);
+
+          if (statusEl) {
+            const parts = [isPlaying ? "Reproduciendo" : "En pausa"];
+            if (isLooping) parts.push("Bucle");
+            if (isMuted) parts.push("Silenciado");
+            statusEl.textContent = parts.join(" · ");
+          }
+        }
+
+        function flashSeek(el, delta) {
+          scrubber.value = String(
+            Math.max(0, Math.min(totalSec, Number(scrubber.value) + delta))
+          );
+          syncUi();
+          if (el) {
+            el.classList.add("is-flash");
+            window.setTimeout(function () {
+              el.classList.remove("is-flash");
+            }, 320);
+          }
+        }
+
+        scrubber.addEventListener("input", syncUi);
+        if (centerPlayBtn) {
+          centerPlayBtn.addEventListener("click", function () {
+            isPlaying = !isPlaying;
+            syncUi();
+          });
+        }
+        if (barPlayBtn) {
+          barPlayBtn.addEventListener("click", function () {
+            isPlaying = !isPlaying;
+            syncUi();
+          });
+        }
+        if (muteBtn) {
+          muteBtn.addEventListener("click", function () {
+            isMuted = !isMuted;
+            syncUi();
+          });
+        }
+        if (loopBtn) {
+          loopBtn.addEventListener("click", function () {
+            isLooping = !isLooping;
+            syncUi();
+          });
+        }
+        if (seekBackBtn) {
+          seekBackBtn.addEventListener("click", function () {
+            flashSeek(seekBackBtn, -10);
+          });
+        }
+        if (seekFwdBtn) {
+          seekFwdBtn.addEventListener("click", function () {
+            flashSeek(seekFwdBtn, 10);
+          });
+        }
+
+        syncUi();
+      })();
+    </script>
   </body>
 </html>

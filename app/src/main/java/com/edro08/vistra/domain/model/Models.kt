@@ -23,6 +23,11 @@ enum class CollectionType {
     CBZ,
 }
 
+enum class MediaKind {
+    IMAGE,
+    VIDEO,
+}
+
 data class RootFolder(
     val path: String,
     val displayName: String,
@@ -46,6 +51,13 @@ data class LooseThumbnailKey(
     fun cacheKey(): String = "thumb::$filePath::$lastModified"
 }
 
+data class VideoThumbnailKey(
+    val filePath: String,
+    val lastModified: Long,
+) {
+    fun cacheKey(): String = "vthumb::$filePath::$lastModified"
+}
+
 data class ScanProgress(
     val isScanning: Boolean = false,
     val currentFolderName: String = "",
@@ -54,6 +66,10 @@ data class ScanProgress(
 
 sealed interface CoverSource {
     data class FileCover(
+        val filePath: String,
+        val lastModified: Long = 0L,
+    ) : CoverSource
+    data class VideoCover(
         val filePath: String,
         val lastModified: Long = 0L,
     ) : CoverSource
@@ -81,13 +97,26 @@ data class MediaCollection(
 sealed interface MediaItem {
     val name: String
     val lastModified: Long
+    val kind: MediaKind
 
     data class ImageFile(
         val path: String,
         override val name: String,
         val sizeBytes: Long,
         override val lastModified: Long,
-    ) : MediaItem
+    ) : MediaItem {
+        override val kind: MediaKind get() = MediaKind.IMAGE
+    }
+
+    data class VideoFile(
+        val path: String,
+        override val name: String,
+        val sizeBytes: Long,
+        override val lastModified: Long,
+        val durationMs: Long? = null,
+    ) : MediaItem {
+        override val kind: MediaKind get() = MediaKind.VIDEO
+    }
 
     data class CbzPage(
         val cbzPath: String,
@@ -96,7 +125,9 @@ sealed interface MediaItem {
         val pageIndex: Int,
         val sizeBytes: Long,
         override val lastModified: Long,
-    ) : MediaItem
+    ) : MediaItem {
+        override val kind: MediaKind get() = MediaKind.IMAGE
+    }
 }
 
 data class CbzPageEntry(
@@ -116,6 +147,8 @@ data class MediaMetadata(
     val heightPx: Int? = null,
     val pageCount: Int? = null,
     val currentPage: Int? = null,
+    val durationMs: Long? = null,
+    val isVideo: Boolean = false,
 )
 
 data class ViewerWorkPreferences(
@@ -144,6 +177,9 @@ data class AppSettings(
     val defaultViewerMode: ViewerMode = ViewerMode.PAGER,
     val cacheCapBytes: Long = DEFAULT_CACHE_CAP_BYTES,
     val showHiddenFiles: Boolean = true,
+    val showVideos: Boolean = true,
+    val videoLoopDefault: Boolean = false,
+    val videoMuteDefault: Boolean = false,
     val biometricLockEnabled: Boolean = false,
     val gradientTheme: PixelGradientTheme = PixelGradientTheme.ARGON,
 ) {

@@ -54,5 +54,25 @@ class JunkFilterTest {
 
         assertTrue(JunkFilter.isValidCbzImageEntry("ch1/001.jpg"))
         assertTrue(JunkFilter.isValidCbzImageEntry(".Extras/bonus.avif"))
+
+        // .cbz archives remain strictly image-only (AC-09)
+        listOf("clip.mp4", "ch1/intro.webm", "bonus.mov", "extra.MKV").forEach { entry ->
+            assertFalse("Video entry inside .cbz must be rejected: $entry", JunkFilter.isValidCbzImageEntry(entry))
+        }
+    }
+
+    @Test
+    fun validatesSupportedVideoExtensionsAndExcludesVideoJunk() {
+        listOf("1.mp4", "2.WEBM", "3.mov", "4.MkV").forEach { name ->
+            assertTrue("Expected supported video: $name", JunkFilter.isSupportedVideoExtension(name))
+            assertTrue("Expected valid video: $name", JunkFilter.isValidVideoFileName(name))
+            assertTrue("Expected valid media when includeVideos=true: $name", JunkFilter.isValidMediaFileName(name, includeVideos = true))
+            assertFalse("Expected excluded when includeVideos=false: $name", JunkFilter.isValidMediaFileName(name, includeVideos = false))
+        }
+
+        listOf(".trashed-1.mp4", ".pending-2.mkv", "._3.mov", ".DS_Store").forEach { junk ->
+            assertFalse("Expected junk video excluded: $junk", JunkFilter.isValidVideoFileName(junk))
+            assertFalse("Expected junk media excluded: $junk", JunkFilter.isValidMediaFileName(junk, includeVideos = true))
+        }
     }
 }

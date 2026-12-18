@@ -321,6 +321,109 @@ fun SettingsScreen(
                     }
                 }
 
+                // Video section card (Fase 8 / v2.4)
+                SettingsSectionCard(title = "Video") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Mostrar videos",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = VistraColors.TextPrimary,
+                            )
+                            Text(
+                                text = "Incluir .mp4, .webm, .mov y .mkv en la galería",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VistraColors.TextMuted,
+                            )
+                        }
+                        Switch(
+                            checked = state.settings.showVideos,
+                            onCheckedChange = viewModel::setShowVideos,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = VistraColors.TextOnAccent,
+                                checkedTrackColor = VistraColors.AccentPrimary,
+                                uncheckedThumbColor = VistraColors.TextSecondary,
+                                uncheckedTrackColor = VistraColors.SurfaceMuted,
+                                uncheckedBorderColor = VistraColors.GlassBorder,
+                            ),
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = VistraColors.GlassBorder.copy(alpha = 0.5f),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Reproducir en bucle por defecto",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = VistraColors.TextPrimary,
+                            )
+                            Text(
+                                text = "Repetir clips automáticamente al finalizar",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VistraColors.TextMuted,
+                            )
+                        }
+                        Switch(
+                            checked = state.settings.videoLoopDefault,
+                            onCheckedChange = viewModel::setVideoLoopDefault,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = VistraColors.TextOnAccent,
+                                checkedTrackColor = VistraColors.AccentPrimary,
+                                uncheckedThumbColor = VistraColors.TextSecondary,
+                                uncheckedTrackColor = VistraColors.SurfaceMuted,
+                                uncheckedBorderColor = VistraColors.GlassBorder,
+                            ),
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = VistraColors.GlassBorder.copy(alpha = 0.5f),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Iniciar silenciado",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = VistraColors.TextPrimary,
+                            )
+                            Text(
+                                text = "Comenzar la reproducción sin sonido",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VistraColors.TextMuted,
+                            )
+                        }
+                        Switch(
+                            checked = state.settings.videoMuteDefault,
+                            onCheckedChange = viewModel::setVideoMuteDefault,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = VistraColors.TextOnAccent,
+                                checkedTrackColor = VistraColors.AccentPrimary,
+                                uncheckedThumbColor = VistraColors.TextSecondary,
+                                uncheckedTrackColor = VistraColors.SurfaceMuted,
+                                uncheckedBorderColor = VistraColors.GlassBorder,
+                            ),
+                        )
+                    }
+                }
+
                 // Thumbnail cache card
                 SettingsSectionCard(title = "Caché de miniaturas") {
                     val mbUsed = state.cacheUsageBytes / (1024.0 * 1024.0)

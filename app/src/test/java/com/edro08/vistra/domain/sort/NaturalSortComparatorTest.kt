@@ -40,4 +40,11 @@ class NaturalSortComparatorTest {
         val b = "page_100000000000000000000000000000.jpg"
         assertTrue(NaturalSortComparator.compare(a, b) < 0)
     }
+
+    @Test
+    fun sortsMixedImagesAndVideosNaturally() {
+        val input = listOf("10.jpg", "2.mp4", "11.webm", "1.jpg")
+        val sorted = input.sortedWith(NaturalSortComparator)
+        assertEquals(listOf("1.jpg", "2.mp4", "10.jpg", "11.webm"), sorted)
+    }
 }

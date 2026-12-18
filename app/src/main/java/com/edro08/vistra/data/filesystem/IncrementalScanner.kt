@@ -25,6 +25,7 @@ class IncrementalScanner(
         existingByPath: Map<String, MediaCollection>,
         forceFullScan: Boolean = false,
         includeHidden: Boolean = true,
+        includeVideos: Boolean = true,
         onProgress: (folderName: String, scannedItems: Int) -> Unit = { _, _ -> },
     ): ScanResult {
         if (!rootDir.exists() || !rootDir.isDirectory || !rootDir.canRead()) {
@@ -44,6 +45,7 @@ class IncrementalScanner(
             existingByPath = existingByPath,
             forceFullScan = forceFullScan,
             includeHidden = includeHidden,
+            includeVideos = includeVideos,
             counter = counter,
             onProgress = onProgress,
             out = collected,
@@ -59,6 +61,7 @@ class IncrementalScanner(
         existingByPath: Map<String, MediaCollection>,
         forceFullScan: Boolean,
         includeHidden: Boolean,
+        includeVideos: Boolean,
         counter: IntArray,
         onProgress: (folderName: String, scannedItems: Int) -> Unit,
         out: MutableList<MediaCollection>,
@@ -66,7 +69,7 @@ class IncrementalScanner(
         val children = dir.listFiles() ?: emptyArray()
 
         var hasNomedia = false
-        val looseImages = mutableListOf<File>()
+        val looseMedia = mutableListOf<File>()
         val cbzFiles = mutableListOf<File>()
         val subDirs = mutableListOf<File>()
 
@@ -80,9 +83,9 @@ class IncrementalScanner(
                 continue
             }
             // Classify by filename extension before calling stat() (isDirectory/isFile)
-            // to eliminate FUSE stat overhead on the vast majority of image and CBZ entries.
+            // to eliminate FUSE stat overhead on the vast majority of media and CBZ entries.
             when {
-                JunkFilter.isValidImageFileName(name) -> looseImages.add(child)
+                JunkFilter.isValidMediaFileName(name, includeVideos) -> looseMedia.add(child)
                 JunkFilter.isValidCbzFileName(name) -> cbzFiles.add(child)
                 !JunkFilter.isJunkDirectoryName(name) && child.isDirectory -> subDirs.add(child)
             }
@@ -92,19 +95,23 @@ class IncrementalScanner(
             return DirectorySummary(totalItems = 0, cover = null)
         }
 
-        looseImages.sortWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
+        looseMedia.sortWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
         cbzFiles.sortWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
         subDirs.sortWith { a, b -> NaturalSortComparator.compare(a.name, b.name) }
 
         val dirPath = dir.absolutePath
-        var totalItems = looseImages.size
+        var totalItems = looseMedia.size
         val prevCount = counter[0]
-        counter[0] += looseImages.size
-        if (looseImages.isNotEmpty() && (counter[0] / 150 > prevCount / 150 || dirPath == rootPath)) {
+        counter[0] += looseMedia.size
+        if (looseMedia.isNotEmpty() && (counter[0] / 150 > prevCount / 150 || dirPath == rootPath)) {
             onProgress(dir.name.ifBlank { dirPath }, counter[0])
         }
-        var fallbackCover: CoverSource? = looseImages.firstOrNull()?.let {
-            CoverSource.FileCover(it.absolutePath, it.lastModified())
+        var fallbackCover: CoverSource? = looseMedia.firstOrNull()?.let { first ->
+            if (JunkFilter.isSupportedVideoExtension(first.name)) {
+                CoverSource.VideoCover(first.absolutePath, first.lastModified())
+            } else {
+                CoverSource.FileCover(first.absolutePath, first.lastModified())
+            }
         }
 
         for (cbzFile in cbzFiles) {
@@ -169,6 +176,7 @@ class IncrementalScanner(
                 existingByPath = existingByPath,
                 forceFullScan = forceFullScan,
                 includeHidden = includeHidden,
+                includeVideos = includeVideos,
                 counter = counter,
                 onProgress = onProgress,
                 out = out,
@@ -189,7 +197,7 @@ class IncrementalScanner(
                     name = dir.name.ifBlank { dirPath },
                     type = CollectionType.FOLDER,
                     itemCount = totalItems,
-                    directImageCount = looseImages.size,
+                    directImageCount = looseMedia.size,
                     cover = fallbackCover,
                     lastModified = dir.lastModified(),
                     isHiddenDot = dir.name.startsWith('.'),

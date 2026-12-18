@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,6 +61,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,10 +98,17 @@ import com.edro08.vistra.domain.model.ViewerMode
 import com.edro08.vistra.ui.components.SegmentedModePill
 import com.edro08.vistra.ui.components.VistraCircleIconButton
 import com.edro08.vistra.ui.components.formatDisplayPath
+import com.edro08.vistra.ui.components.formatVideoDuration
 import com.edro08.vistra.ui.components.toImageModel
+import com.edro08.vistra.ui.components.toThumbnailModel
 import com.edro08.vistra.ui.theme.VistraColors
 import com.edro08.vistra.ui.theme.VistraDimens
+import com.edro08.vistra.ui.viewer.video.CascadeVideoCard
+import com.edro08.vistra.ui.viewer.video.VideoControlsDock
+import com.edro08.vistra.ui.viewer.video.VideoPlayerController
+import com.edro08.vistra.ui.viewer.video.VideoPlayerPage
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -114,6 +123,51 @@ fun ViewerScreen(
     val context = LocalContext.current
     val view = LocalView.current
     var showPageJumpSheet by remember { mutableStateOf(false) }
+
+    // Single lifecycle-safe ExoPlayer controller scoped to this ViewerScreen
+    val videoController = remember(context) { VideoPlayerController(context) }
+    val videoPlaybackState by videoController.state.collectAsStateWithLifecycle()
+    DisposableEffect(videoController) {
+        onDispose { videoController.release() }
+    }
+
+    val activeItem = state.items.getOrNull(state.currentIndex)
+    val isActiveVideo = activeItem is MediaItem.VideoFile && state.viewerMode != ViewerMode.CASCADE
+    val doublePageSpreads = remember(state.items) { buildDoublePageSpreads(state.items) }
+    var isVideoScrubbing by remember { mutableStateOf(false) }
+    var videoInteractionTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isActiveVideo) {
+        if (!isActiveVideo) {
+            isVideoScrubbing = false
+            videoController.stopAndClear()
+        }
+    }
+
+    // Auto-hide video controls after 3s while actively playing and not scrubbing
+    LaunchedEffect(
+        isActiveVideo,
+        state.controlsVisible,
+        videoPlaybackState.isPlaying,
+        isVideoScrubbing,
+        videoInteractionTick,
+        state.currentIndex,
+        state.showDetailsSheet,
+        showPageJumpSheet,
+    ) {
+        if (
+            isActiveVideo &&
+            state.controlsVisible &&
+            videoPlaybackState.isPlaying &&
+            !isVideoScrubbing &&
+            !videoPlaybackState.hasError &&
+            !state.showDetailsSheet &&
+            !showPageJumpSheet
+        ) {
+            delay(3_000L)
+            viewModel.setControlsVisible(false)
+        }
+    }
 
     // Immersive system bars toggle
     DisposableEffect(state.controlsVisible) {
@@ -147,8 +201,13 @@ fun ViewerScreen(
                 }
                 .mapNotNull { idx ->
                     val item = state.items.getOrNull(idx) ?: return@mapNotNull null
+                    val dataModel = if (item is MediaItem.VideoFile) {
+                        item.toThumbnailModel()
+                    } else {
+                        item.toImageModel()
+                    }
                     val req = ImageRequest.Builder(context)
-                        .data(item.toImageModel())
+                        .data(dataModel)
                         .size(targetW, targetH)
                         .memoryCachePolicy(CachePolicy.DISABLED)
                         .build()
@@ -187,18 +246,29 @@ fun ViewerScreen(
                     items = state.items,
                     currentIndex = state.currentIndex,
                     isRtl = state.isRtlReading,
+                    controlsVisible = state.controlsVisible,
+                    videoController = videoController,
+                    videoLoopDefault = state.videoLoopDefault,
+                    videoMuteDefault = state.videoMuteDefault,
                     onPageChanged = viewModel::onPageChanged,
                     onTapCanvas = viewModel::toggleControls,
+                    onOpenDetails = viewModel::openDetails,
                 )
             }
 
             state.viewerMode == ViewerMode.DOUBLE_PAGE -> {
                 DoublePageContent(
                     items = state.items,
+                    spreads = doublePageSpreads,
                     currentIndex = state.currentIndex,
                     isRtl = state.isRtlReading,
+                    controlsVisible = state.controlsVisible,
+                    videoController = videoController,
+                    videoLoopDefault = state.videoLoopDefault,
+                    videoMuteDefault = state.videoMuteDefault,
                     onPageChanged = viewModel::onPageChanged,
                     onTapCanvas = viewModel::toggleControls,
+                    onOpenDetails = viewModel::openDetails,
                 )
             }
 
@@ -208,6 +278,7 @@ fun ViewerScreen(
                     currentIndex = state.currentIndex,
                     onPageChanged = viewModel::onPageChanged,
                     onTapCanvas = viewModel::toggleControls,
+                    onOpenVideoInPager = viewModel::openVideoInPager,
                 )
             }
         }
@@ -223,6 +294,7 @@ fun ViewerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
+                    .displayCutoutPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Surface(
@@ -265,12 +337,12 @@ fun ViewerScreen(
                             )
                             if (state.items.isNotEmpty()) {
                                 val counterText = if (state.viewerMode == ViewerMode.DOUBLE_PAGE) {
-                                    val first = (state.currentIndex / 2) * 2
-                                    val second = (first + 1).takeIf { it < state.items.size }
-                                    if (second != null) {
-                                        "${first + 1}–${second + 1} / ${state.items.size}"
+                                    val spreadIdx = findSpreadIndexForItem(doublePageSpreads, state.currentIndex)
+                                    val spread = doublePageSpreads.getOrNull(spreadIdx)
+                                    if (spread != null && spread.firstIndex != spread.lastIndex) {
+                                        "${spread.firstIndex + 1}–${spread.lastIndex + 1} / ${state.items.size}"
                                     } else {
-                                        "${first + 1} / ${state.items.size}"
+                                        "${state.currentIndex + 1} / ${state.items.size}"
                                     }
                                 } else {
                                     "${state.currentIndex + 1} / ${state.items.size}"
@@ -288,114 +360,129 @@ fun ViewerScreen(
             }
         }
 
-        // Bottom floating overlay: unified single pill [ Prev | Mode · (RTL) · Details · Share | Next ]
+        // Bottom floating overlay: Variante 3 full-width gradient + thin scrubber + compact Geist dock
+        // for active videos, otherwise unified image/CBZ pill [ Prev | Mode · (RTL) · Details · Share | Next ]
         AnimatedVisibility(
             visible = state.controlsVisible && state.items.isNotEmpty(),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            val hasSiblings = state.previousSibling != null || state.nextSibling != null
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = androidx.compose.ui.graphics.Color(0xE60D0D0F),
-                    border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
+            if (isActiveVideo) {
+                VideoControlsDock(
+                    state = videoPlaybackState,
+                    onTogglePlayPause = videoController::togglePlayPause,
+                    onToggleMute = videoController::toggleMute,
+                    onToggleLoop = videoController::toggleLoop,
+                    onSeekTo = videoController::seekTo,
+                    onOpenDetails = viewModel::openDetails,
+                    onShare = viewModel::shareCurrentImage,
+                    onScrubbingChanged = { isVideoScrubbing = it },
+                    onInteraction = { videoInteractionTick++ },
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    val hasSiblings = state.previousSibling != null || state.nextSibling != null
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = androidx.compose.ui.graphics.Color(0xE60D0D0F),
+                        border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
                     ) {
-                        if (hasSiblings) {
-                            IconButton(
-                                onClick = { state.previousSibling?.let(onOpenSibling) },
-                                enabled = state.previousSibling != null,
-                            ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            if (hasSiblings) {
+                                IconButton(
+                                    onClick = { state.previousSibling?.let(onOpenSibling) },
+                                    enabled = state.previousSibling != null,
+                                ) {
+                                    Icon(
+                                        imageVector = ViewerIcons.PrevChevron,
+                                        contentDescription = state.previousSibling?.let { "Anterior: ${it.name}" }
+                                            ?: "Sin carpeta anterior",
+                                        tint = VistraColors.TextPrimary.copy(
+                                            alpha = if (state.previousSibling != null) 1f else 0.28f,
+                                        ),
+                                    )
+                                }
+                                ViewerBarDivider()
+                            }
+
+                            val nextMode = when (state.viewerMode) {
+                                ViewerMode.PAGER -> ViewerMode.CASCADE
+                                ViewerMode.CASCADE -> ViewerMode.DOUBLE_PAGE
+                                ViewerMode.DOUBLE_PAGE -> ViewerMode.PAGER
+                            }
+                            IconButton(onClick = { viewModel.setViewerMode(nextMode) }) {
                                 Icon(
-                                    imageVector = ViewerIcons.PrevChevron,
-                                    contentDescription = state.previousSibling?.let { "Anterior: ${it.name}" }
-                                        ?: "Sin carpeta anterior",
-                                    tint = VistraColors.TextPrimary.copy(
-                                        alpha = if (state.previousSibling != null) 1f else 0.28f,
-                                    ),
+                                    imageVector = when (state.viewerMode) {
+                                        ViewerMode.PAGER -> ViewerIcons.ModePager
+                                        ViewerMode.CASCADE -> ViewerIcons.ModeCascade
+                                        ViewerMode.DOUBLE_PAGE -> ViewerIcons.ModeDoublePage
+                                    },
+                                    contentDescription = when (state.viewerMode) {
+                                        ViewerMode.PAGER -> "Paginado (toca para cascada)"
+                                        ViewerMode.CASCADE -> "Cascada (toca para doble página)"
+                                        ViewerMode.DOUBLE_PAGE -> "Doble página (toca para paginado)"
+                                    },
+                                    tint = VistraColors.TextPrimary,
                                 )
                             }
-                            ViewerBarDivider()
-                        }
-
-                        val nextMode = when (state.viewerMode) {
-                            ViewerMode.PAGER -> ViewerMode.CASCADE
-                            ViewerMode.CASCADE -> ViewerMode.DOUBLE_PAGE
-                            ViewerMode.DOUBLE_PAGE -> ViewerMode.PAGER
-                        }
-                        IconButton(onClick = { viewModel.setViewerMode(nextMode) }) {
-                            Icon(
-                                imageVector = when (state.viewerMode) {
-                                    ViewerMode.PAGER -> ViewerIcons.ModePager
-                                    ViewerMode.CASCADE -> ViewerIcons.ModeCascade
-                                    ViewerMode.DOUBLE_PAGE -> ViewerIcons.ModeDoublePage
-                                },
-                                contentDescription = when (state.viewerMode) {
-                                    ViewerMode.PAGER -> "Paginado (toca para cascada)"
-                                    ViewerMode.CASCADE -> "Cascada (toca para doble página)"
-                                    ViewerMode.DOUBLE_PAGE -> "Doble página (toca para paginado)"
-                                },
-                                tint = VistraColors.TextPrimary,
-                            )
-                        }
-                        if (state.viewerMode != ViewerMode.CASCADE && state.items.size > 1) {
-                            IconButton(onClick = viewModel::toggleRtlReading) {
+                            if (state.viewerMode != ViewerMode.CASCADE && state.items.size > 1) {
+                                IconButton(onClick = viewModel::toggleRtlReading) {
+                                    Icon(
+                                        imageVector = ViewerIcons.RtlSwap,
+                                        contentDescription = if (state.isRtlReading) {
+                                            "Lectura derecha a izquierda (Manga)"
+                                        } else {
+                                            "Lectura izquierda a derecha"
+                                        },
+                                        tint = if (state.isRtlReading) {
+                                            VistraColors.AccentPrimary
+                                        } else {
+                                            VistraColors.TextPrimary
+                                        },
+                                    )
+                                }
+                            }
+                            IconButton(onClick = viewModel::openDetails) {
                                 Icon(
-                                    imageVector = ViewerIcons.RtlSwap,
-                                    contentDescription = if (state.isRtlReading) {
-                                        "Lectura derecha a izquierda (Manga)"
-                                    } else {
-                                        "Lectura izquierda a derecha"
-                                    },
-                                    tint = if (state.isRtlReading) {
-                                        VistraColors.AccentPrimary
-                                    } else {
-                                        VistraColors.TextPrimary
-                                    },
+                                    imageVector = ViewerIcons.InfoBox,
+                                    contentDescription = "Detalles",
+                                    tint = VistraColors.TextPrimary,
                                 )
                             }
-                        }
-                        IconButton(onClick = viewModel::openDetails) {
-                            Icon(
-                                imageVector = ViewerIcons.InfoBox,
-                                contentDescription = "Detalles",
-                                tint = VistraColors.TextPrimary,
-                            )
-                        }
-                        IconButton(onClick = viewModel::shareCurrentImage) {
-                            Icon(
-                                imageVector = ViewerIcons.ShareNodes,
-                                contentDescription = "Compartir",
-                                tint = VistraColors.TextPrimary,
-                            )
-                        }
-
-                        if (hasSiblings) {
-                            ViewerBarDivider()
-                            IconButton(
-                                onClick = { state.nextSibling?.let(onOpenSibling) },
-                                enabled = state.nextSibling != null,
-                            ) {
+                            IconButton(onClick = viewModel::shareCurrentImage) {
                                 Icon(
-                                    imageVector = ViewerIcons.NextChevron,
-                                    contentDescription = state.nextSibling?.let { "Siguiente: ${it.name}" }
-                                        ?: "Sin carpeta siguiente",
-                                    tint = VistraColors.TextPrimary.copy(
-                                        alpha = if (state.nextSibling != null) 1f else 0.28f,
-                                    ),
+                                    imageVector = ViewerIcons.ShareNodes,
+                                    contentDescription = "Compartir",
+                                    tint = VistraColors.TextPrimary,
                                 )
+                            }
+
+                            if (hasSiblings) {
+                                ViewerBarDivider()
+                                IconButton(
+                                    onClick = { state.nextSibling?.let(onOpenSibling) },
+                                    enabled = state.nextSibling != null,
+                                ) {
+                                    Icon(
+                                        imageVector = ViewerIcons.NextChevron,
+                                        contentDescription = state.nextSibling?.let { "Siguiente: ${it.name}" }
+                                            ?: "Sin carpeta siguiente",
+                                        tint = VistraColors.TextPrimary.copy(
+                                            alpha = if (state.nextSibling != null) 1f else 0.28f,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -429,8 +516,13 @@ private fun PagerContent(
     items: List<MediaItem>,
     currentIndex: Int,
     isRtl: Boolean,
+    controlsVisible: Boolean,
+    videoController: VideoPlayerController,
+    videoLoopDefault: Boolean,
+    videoMuteDefault: Boolean,
     onPageChanged: (Int) -> Unit,
     onTapCanvas: () -> Unit,
+    onOpenDetails: () -> Unit,
 ) {
     val pagerState = rememberPagerState(
         initialPage = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
@@ -457,40 +549,63 @@ private fun PagerContent(
         reverseLayout = isRtl,
     ) { page ->
         val item = items.getOrNull(page) ?: return@HorizontalPager
-        ZoomableImagePage(
-            item = item,
-            onTap = onTapCanvas,
-        )
+        if (item is MediaItem.VideoFile) {
+            VideoPlayerPage(
+                video = item,
+                isActivePage = (page == pagerState.currentPage),
+                controller = videoController,
+                controlsVisible = controlsVisible,
+                initialLoop = videoLoopDefault,
+                initialMute = videoMuteDefault,
+                onToggleControls = onTapCanvas,
+                onOpenDetails = onOpenDetails,
+            )
+        } else {
+            ZoomableImagePage(
+                item = item,
+                onTap = onTapCanvas,
+            )
+        }
     }
 }
 
 @Composable
 private fun DoublePageContent(
     items: List<MediaItem>,
+    spreads: List<DoublePageSpread>,
     currentIndex: Int,
     isRtl: Boolean,
+    controlsVisible: Boolean,
+    videoController: VideoPlayerController,
+    videoLoopDefault: Boolean,
+    videoMuteDefault: Boolean,
     onPageChanged: (Int) -> Unit,
     onTapCanvas: () -> Unit,
+    onOpenDetails: () -> Unit,
 ) {
-    val spreads = remember(items) { items.chunked(2) }
-    val initialSpread = (currentIndex / 2).coerceIn(0, (spreads.size - 1).coerceAtLeast(0))
+    val initialSpread = findSpreadIndexForItem(spreads, currentIndex)
+        .coerceIn(0, (spreads.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(
         initialPage = initialSpread,
         pageCount = { spreads.size },
     )
 
-    LaunchedEffect(currentIndex) {
-        val targetSpread = (currentIndex / 2).coerceIn(0, (spreads.size - 1).coerceAtLeast(0))
+    LaunchedEffect(currentIndex, spreads) {
+        val targetSpread = findSpreadIndexForItem(spreads, currentIndex)
+            .coerceIn(0, (spreads.size - 1).coerceAtLeast(0))
         if (pagerState.currentPage != targetSpread && !pagerState.isScrollInProgress) {
             pagerState.scrollToPage(targetSpread)
         }
     }
 
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, spreads) {
         snapshotFlow { pagerState.currentPage }
             .distinctUntilChanged()
             .collect { spreadIdx ->
-                onPageChanged((spreadIdx * 2).coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+                val spread = spreads.getOrNull(spreadIdx)
+                if (spread != null) {
+                    onPageChanged(spread.firstIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+                }
             }
     }
 
@@ -501,12 +616,28 @@ private fun DoublePageContent(
         reverseLayout = isRtl,
     ) { spreadIdx ->
         val spread = spreads.getOrNull(spreadIdx) ?: return@HorizontalPager
-        ZoomableSpreadPage(
-            first = spread[0],
-            second = spread.getOrNull(1),
-            isRtl = isRtl,
-            onTap = onTapCanvas,
-        )
+        when (spread) {
+            is DoublePageSpread.SoloVideo -> {
+                VideoPlayerPage(
+                    video = spread.video,
+                    isActivePage = (spreadIdx == pagerState.currentPage),
+                    controller = videoController,
+                    controlsVisible = controlsVisible,
+                    initialLoop = videoLoopDefault,
+                    initialMute = videoMuteDefault,
+                    onToggleControls = onTapCanvas,
+                    onOpenDetails = onOpenDetails,
+                )
+            }
+            is DoublePageSpread.ImagePair -> {
+                ZoomableSpreadPage(
+                    first = spread.first,
+                    second = spread.second,
+                    isRtl = isRtl,
+                    onTap = onTapCanvas,
+                )
+            }
+        }
     }
 }
 
@@ -755,6 +886,7 @@ private fun CascadeContent(
     currentIndex: Int,
     onPageChanged: (Int) -> Unit,
     onTapCanvas: () -> Unit,
+    onOpenVideoInPager: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = currentIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
@@ -862,30 +994,38 @@ private fun CascadeContent(
             key = { index, item ->
                 when (item) {
                     is MediaItem.ImageFile -> item.path
+                    is MediaItem.VideoFile -> item.path
                     is MediaItem.CbzPage -> "${item.cbzPath}#${item.entryName}#$index"
                 }
             },
-        ) { _, item ->
-                var loaded by remember(item) { mutableStateOf(false) }
-                AsyncImage(
-                    model = item.toImageModel(),
-                    contentDescription = item.name,
-                    contentScale = ContentScale.FillWidth,
-                    onState = { painterState ->
-                        loaded = painterState is AsyncImagePainter.State.Success
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (!loaded) {
-                                Modifier
-                                    .aspectRatio(0.7f)
-                                    .background(VistraColors.SurfaceDark)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                )
+        ) { index, item ->
+                if (item is MediaItem.VideoFile) {
+                    CascadeVideoCard(
+                        video = item,
+                        onOpenInPager = { onOpenVideoInPager(index) },
+                    )
+                } else {
+                    var loaded by remember(item) { mutableStateOf(false) }
+                    AsyncImage(
+                        model = item.toImageModel(),
+                        contentDescription = item.name,
+                        contentScale = ContentScale.FillWidth,
+                        onState = { painterState ->
+                            loaded = painterState is AsyncImagePainter.State.Success
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (!loaded) {
+                                    Modifier
+                                        .aspectRatio(0.7f)
+                                        .background(VistraColors.SurfaceDark)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                }
             }
         }
     }
@@ -933,6 +1073,9 @@ private fun DetailsBottomSheet(
                 DetailRow("Formato", metadata.format)
                 if (metadata.widthPx != null && metadata.heightPx != null) {
                     DetailRow("Resolución", "${metadata.widthPx} × ${metadata.heightPx} px")
+                }
+                if (metadata.durationMs != null) {
+                    DetailRow("Duración", formatVideoDuration(metadata.durationMs))
                 }
                 DetailRow("Tamaño", formatBytes(metadata.sizeBytes))
                 if (metadata.pageCount != null && metadata.currentPage != null) {

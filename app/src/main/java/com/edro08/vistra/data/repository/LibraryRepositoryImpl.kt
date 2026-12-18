@@ -140,12 +140,13 @@ class LibraryRepositoryImpl(
                 withContext(Dispatchers.IO) {
                     val existing = mediaCollectionDao.getByRootPath(rootPath)
                         .associate { it.path to it.toDomain() }
-                    val includeHidden = settingsDataStore.settingsFlow.first().showHiddenFiles
+                    val settings = settingsDataStore.settingsFlow.first()
                     val result = scanner.scanRoot(
                         rootDir = rootFile,
                         existingByPath = existing,
                         forceFullScan = forceFullScan,
-                        includeHidden = includeHidden,
+                        includeHidden = settings.showHiddenFiles,
+                        includeVideos = settings.showVideos,
                         onProgress = { folderName, count ->
                             _scanProgress.value = ScanProgress(
                                 isScanning = true,
@@ -164,24 +165,35 @@ class LibraryRepositoryImpl(
         }
     }
 
-    override suspend fun getLooseImages(folderPath: String, sortOrder: SortOrder): List<MediaItem.ImageFile> =
+    override suspend fun getLooseMedia(folderPath: String, sortOrder: SortOrder): List<MediaItem> =
         withContext(Dispatchers.IO) {
             val dir = File(folderPath)
             if (!dir.isDirectory || !dir.canRead()) return@withContext emptyList()
-            val includeHidden = settingsDataStore.settingsFlow.first().showHiddenFiles
+            val settings = settingsDataStore.settingsFlow.first()
+            val includeHidden = settings.showHiddenFiles
+            val includeVideos = settings.showVideos
             val files = dir.listFiles()?.filter { file ->
                 file.isFile &&
                     (includeHidden || !file.name.startsWith(".")) &&
-                    JunkFilter.isValidImageFileName(file.name)
+                    JunkFilter.isValidMediaFileName(file.name, includeVideos)
             }.orEmpty()
 
-            val items = files.map { file ->
-                MediaItem.ImageFile(
-                    path = file.absolutePath,
-                    name = file.name,
-                    sizeBytes = file.length(),
-                    lastModified = file.lastModified(),
-                )
+            val items: List<MediaItem> = files.map { file ->
+                if (JunkFilter.isSupportedVideoExtension(file.name)) {
+                    MediaItem.VideoFile(
+                        path = file.absolutePath,
+                        name = file.name,
+                        sizeBytes = file.length(),
+                        lastModified = file.lastModified(),
+                    )
+                } else {
+                    MediaItem.ImageFile(
+                        path = file.absolutePath,
+                        name = file.name,
+                        sizeBytes = file.length(),
+                        lastModified = file.lastModified(),
+                    )
+                }
             }
             sortMediaItems(items, sortOrder)
         }
@@ -292,9 +304,9 @@ class LibraryRepositoryImpl(
     }
 
     private fun sortMediaItems(
-        list: List<MediaItem.ImageFile>,
+        list: List<MediaItem>,
         sortOrder: SortOrder,
-    ): List<MediaItem.ImageFile> = when (sortOrder) {
+    ): List<MediaItem> = when (sortOrder) {
         SortOrder.NAME_ASC -> list.sortedWith { a, b ->
             NaturalSortComparator.compare(a.name, b.name)
         }
@@ -302,11 +314,11 @@ class LibraryRepositoryImpl(
             NaturalSortComparator.compare(b.name, a.name)
         }
         SortOrder.DATE_DESC -> list.sortedWith(
-            compareByDescending<MediaItem.ImageFile> { it.lastModified }
+            compareByDescending<MediaItem> { it.lastModified }
                 .thenComparator { a, b -> NaturalSortComparator.compare(a.name, b.name) },
         )
         SortOrder.DATE_ASC -> list.sortedWith(
-            compareBy<MediaItem.ImageFile> { it.lastModified }
+            compareBy<MediaItem> { it.lastModified }
                 .thenComparator { a, b -> NaturalSortComparator.compare(a.name, b.name) },
         )
     }

@@ -379,3 +379,45 @@ class ViewerPreferencesDao(
         }
     }
 }
+
+class VideoMetadataCacheDao(
+    private val dbProvider: () -> SQLiteDatabase,
+) {
+    suspend fun getByPath(path: String): VideoMetadataCacheEntity? = withContext(Dispatchers.IO) {
+        dbProvider().rawQuery(
+            "SELECT path, lastModified, durationMs, widthPx, heightPx FROM video_metadata_cache WHERE path = ? LIMIT 1",
+            arrayOf(path),
+        ).use { c ->
+            if (c.moveToFirst()) {
+                VideoMetadataCacheEntity(
+                    path = c.getString(0),
+                    lastModified = c.getLong(1),
+                    durationMs = c.getLong(2),
+                    widthPx = if (c.isNull(3)) null else c.getInt(3),
+                    heightPx = if (c.isNull(4)) null else c.getInt(4),
+                )
+            } else {
+                null
+            }
+        }
+    }
+
+    suspend fun upsert(entity: VideoMetadataCacheEntity) {
+        withContext(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                put("path", entity.path)
+                put("lastModified", entity.lastModified)
+                put("durationMs", entity.durationMs)
+                if (entity.widthPx != null) put("widthPx", entity.widthPx) else putNull("widthPx")
+                if (entity.heightPx != null) put("heightPx", entity.heightPx) else putNull("heightPx")
+            }
+            dbProvider().insertWithOnConflict("video_metadata_cache", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    suspend fun clearAll() {
+        withContext(Dispatchers.IO) {
+            dbProvider().delete("video_metadata_cache", null, null)
+        }
+    }
+}

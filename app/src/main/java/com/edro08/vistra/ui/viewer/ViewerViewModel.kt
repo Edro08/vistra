@@ -9,6 +9,7 @@ import com.edro08.vistra.domain.model.ViewerMode
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.repository.SettingsRepository
 import com.edro08.vistra.domain.repository.ShareHelper
+import com.edro08.vistra.domain.sort.JunkFilter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,8 @@ data class ViewerUiState(
     val showDetailsSheet: Boolean = false,
     val previousSibling: MediaCollection? = null,
     val nextSibling: MediaCollection? = null,
+    val videoLoopDefault: Boolean = false,
+    val videoMuteDefault: Boolean = false,
 )
 
 class ViewerViewModel(
@@ -69,37 +72,54 @@ class ViewerViewModel(
 
     private fun loadItems() {
         scope.launch {
-            val defaultMode = settingsRepository.observeSettings().first().defaultViewerMode
+            val settings = settingsRepository.observeSettings().first()
+            val defaultMode = settings.defaultViewerMode
             val workPrefs = libraryRepository.getWorkViewerPreferences(targetPath)
             val targetFile = File(targetPath)
             val isSingleLooseFile = !isCbz && targetFile.isFile
             isSingleLooseFileTarget = isSingleLooseFile
+            val isSingleVideoTarget = isSingleLooseFile && JunkFilter.isSupportedVideoExtension(targetFile.name)
             var resolvedSingleIndex = 0
             val items: List<MediaItem> = when {
                 isCbz -> libraryRepository.getCbzPages(targetPath)
                 isSingleLooseFile -> {
                     val parent = targetFile.parentFile
                     val siblings = if (parent != null && parent.isDirectory && parent.canRead()) {
-                        libraryRepository.getLooseImages(parent.absolutePath, sortOrder)
+                        libraryRepository.getLooseMedia(parent.absolutePath, sortOrder)
                     } else {
                         emptyList()
                     }
-                    if (siblings.isNotEmpty()) {
-                        resolvedSingleIndex = siblings.indexOfFirst { it.path == targetFile.absolutePath }
-                            .coerceAtLeast(0)
+                    val matchIndex = siblings.indexOfFirst { item ->
+                        when (item) {
+                            is MediaItem.ImageFile -> item.path == targetFile.absolutePath
+                            is MediaItem.VideoFile -> item.path == targetFile.absolutePath
+                            is MediaItem.CbzPage -> false
+                        }
+                    }
+                    if (siblings.isNotEmpty() && matchIndex >= 0) {
+                        resolvedSingleIndex = matchIndex
                         siblings
                     } else {
                         listOf(
-                            MediaItem.ImageFile(
-                                path = targetFile.absolutePath,
-                                name = targetFile.name,
-                                sizeBytes = targetFile.length(),
-                                lastModified = targetFile.lastModified(),
-                            ),
+                            if (isSingleVideoTarget) {
+                                MediaItem.VideoFile(
+                                    path = targetFile.absolutePath,
+                                    name = targetFile.name,
+                                    sizeBytes = targetFile.length(),
+                                    lastModified = targetFile.lastModified(),
+                                )
+                            } else {
+                                MediaItem.ImageFile(
+                                    path = targetFile.absolutePath,
+                                    name = targetFile.name,
+                                    sizeBytes = targetFile.length(),
+                                    lastModified = targetFile.lastModified(),
+                                )
+                            },
                         )
                     }
                 }
-                else -> libraryRepository.getLooseImages(targetPath, sortOrder)
+                else -> libraryRepository.getLooseMedia(targetPath, sortOrder)
             }
 
             val resolvedStart = when {
@@ -116,15 +136,23 @@ class ViewerViewModel(
                 resolveSiblingNavigation()
             }
 
+            val initialMode = if (isSingleVideoTarget) {
+                ViewerMode.PAGER
+            } else {
+                workPrefs?.viewerMode ?: defaultMode
+            }
+
             _uiState.update {
                 it.copy(
                     items = items,
                     currentIndex = resolvedStart,
-                    viewerMode = workPrefs?.viewerMode ?: defaultMode,
+                    viewerMode = initialMode,
                     isRtlReading = workPrefs?.isRtl ?: false,
                     isLoading = false,
                     previousSibling = previousSibling,
                     nextSibling = nextSibling,
+                    videoLoopDefault = settings.videoLoopDefault,
+                    videoMuteDefault = settings.videoMuteDefault,
                 )
             }
 
@@ -176,11 +204,35 @@ class ViewerViewModel(
         _uiState.update { it.copy(controlsVisible = !it.controlsVisible) }
     }
 
+    fun setControlsVisible(visible: Boolean) {
+        _uiState.update { if (it.controlsVisible == visible) it else it.copy(controlsVisible = visible) }
+    }
+
     fun setViewerMode(mode: ViewerMode) {
         _uiState.update { it.copy(viewerMode = mode) }
         val rtl = _uiState.value.isRtlReading
         scope.launch {
             libraryRepository.saveWorkViewerPreferences(targetPath, mode, rtl)
+        }
+    }
+
+    /**
+     * Cascade Mode (Option B): tapping a static video card switches straight to
+     * Pager mode at that exact video's index.
+     */
+    fun openVideoInPager(index: Int) {
+        val current = _uiState.value
+        if (current.items.isEmpty()) return
+        val clamped = index.coerceIn(0, current.items.lastIndex)
+        _uiState.update {
+            it.copy(
+                currentIndex = clamped,
+                viewerMode = ViewerMode.PAGER,
+            )
+        }
+        val rtl = _uiState.value.isRtlReading
+        scope.launch {
+            libraryRepository.saveWorkViewerPreferences(targetPath, ViewerMode.PAGER, rtl)
         }
     }
 
@@ -215,7 +267,8 @@ class ViewerViewModel(
         val item = state.items.getOrNull(state.currentIndex) ?: return
         scope.launch(Dispatchers.IO) {
             when (item) {
-                is MediaItem.ImageFile -> shareHelper.shareLooseImage(item.path)
+                is MediaItem.ImageFile -> shareHelper.shareLooseMedia(item.path)
+                is MediaItem.VideoFile -> shareHelper.shareLooseMedia(item.path)
                 is MediaItem.CbzPage -> shareHelper.shareCbzPage(item.cbzPath, item.entryName)
             }
         }

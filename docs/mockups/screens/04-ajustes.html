@@ -135,7 +135,7 @@
           <div class="settings-row">
             <div>
               <div class="settings-row-title">Modo del visor</div>
-              <div class="settings-row-sub">Para imágenes y .cbz</div>
+              <div class="settings-row-sub">Para imágenes, videos y .cbz</div>
             </div>
             <div class="vistra-segmented">
               <button type="button" class="is-active">Paginado</button>
@@ -151,6 +151,51 @@
               type="button"
               class="vistra-switch is-on"
               aria-label="Incluir carpetas y archivos .Oculto"
+            >
+              <span class="vistra-switch-thumb"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-left: 4px">
+          Video
+        </div>
+        <div class="settings-group">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Mostrar videos</div>
+              <div class="settings-row-sub">Incluir .mp4, .webm, .mov y .mkv en la galería</div>
+            </div>
+            <button
+              type="button"
+              class="vistra-switch is-on"
+              aria-label="Mostrar videos"
+            >
+              <span class="vistra-switch-thumb"></span>
+            </button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Reproducir en bucle por defecto</div>
+              <div class="settings-row-sub">Repetir clips automáticamente al finalizar</div>
+            </div>
+            <button
+              type="button"
+              class="vistra-switch"
+              aria-label="Reproducir en bucle por defecto"
+            >
+              <span class="vistra-switch-thumb"></span>
+            </button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-title">Iniciar silenciado</div>
+              <div class="settings-row-sub">Comenzar la reproducción sin sonido</div>
+            </div>
+            <button
+              type="button"
+              class="vistra-switch"
+              aria-label="Iniciar silenciado"
             >
               <span class="vistra-switch-thumb"></span>
             </button>
@@ -221,7 +266,7 @@
         <div class="settings-group">
           <div class="settings-row">
             <div>
-              <div class="settings-row-title">Vistra · Versión 1.0</div>
+              <div class="settings-row-title">Vistra · Versión 2.4</div>
             </div>
           </div>
         </div>
@@ -301,5 +346,12 @@
     </main>
 
     <script src="../mockup-shell.js"></script>
+    <script>
+      document.querySelectorAll(".vistra-switch").forEach(function (sw) {
+        sw.addEventListener("click", function () {
+          sw.classList.toggle("is-on");
+        });
+      });
+    </script>
   </body>
 </html>

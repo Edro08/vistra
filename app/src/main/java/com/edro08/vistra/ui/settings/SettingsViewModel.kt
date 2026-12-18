@@ -112,6 +112,25 @@ class SettingsViewModel(
         }
     }
 
+    fun setShowVideos(show: Boolean) {
+        scope.launch {
+            settingsRepository.setShowVideos(show)
+            libraryRepository.refreshAll(forceFullScan = true)
+        }
+    }
+
+    fun setVideoLoopDefault(loop: Boolean) {
+        scope.launch {
+            settingsRepository.setVideoLoopDefault(loop)
+        }
+    }
+
+    fun setVideoMuteDefault(mute: Boolean) {
+        scope.launch {
+            settingsRepository.setVideoMuteDefault(mute)
+        }
+    }
+
     fun setBiometricLockEnabled(enabled: Boolean) {
         scope.launch {
             settingsRepository.setBiometricLockEnabled(enabled)

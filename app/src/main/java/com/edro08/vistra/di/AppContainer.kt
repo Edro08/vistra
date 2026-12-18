@@ -6,6 +6,7 @@ import com.edro08.vistra.data.cbz.ZipFileCbzReader
 import com.edro08.vistra.data.db.SettingsDataStore
 import com.edro08.vistra.data.db.VistraDatabase
 import com.edro08.vistra.data.filesystem.IncrementalScanner
+import com.edro08.vistra.data.filesystem.VideoDurationCache
 import com.edro08.vistra.data.image.VistraImageLoaderFactory
 import com.edro08.vistra.data.repository.AndroidShareHelper
 import com.edro08.vistra.data.repository.LibraryRepositoryImpl
@@ -14,6 +15,7 @@ import com.edro08.vistra.domain.repository.CbzReader
 import com.edro08.vistra.domain.repository.LibraryRepository
 import com.edro08.vistra.domain.repository.SettingsRepository
 import com.edro08.vistra.domain.repository.ShareHelper
+import com.edro08.vistra.domain.repository.VideoMetadataProvider
 
 class AppContainer(context: Context) {
 
@@ -26,10 +28,15 @@ class AppContainer(context: Context) {
         ZipFileCbzReader(cacheDir = appContext.cacheDir)
     }
 
+    val videoMetadataProvider: VideoMetadataProvider by lazy {
+        VideoDurationCache(dao = database.videoMetadataCacheDao())
+    }
+
     val imageLoader: ImageLoader by lazy {
         VistraImageLoaderFactory.create(
             context = appContext,
             cbzReader = cbzReader,
+            videoMetadataProvider = videoMetadataProvider,
         )
     }
 
@@ -55,6 +62,8 @@ class AppContainer(context: Context) {
             settingsDataStore = settingsDataStore,
             imageLoader = imageLoader,
             cbzReader = cbzReader,
+            videoMetadataProvider = videoMetadataProvider,
+            videoMetadataCacheDao = database.videoMetadataCacheDao(),
         )
     }
 

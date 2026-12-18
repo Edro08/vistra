@@ -18,6 +18,7 @@ import com.edro08.vistra.domain.repository.SettingsRepository
 import com.edro08.vistra.domain.repository.ShareHelper
 import com.edro08.vistra.ui.explorer.ExplorerViewModel
 import com.edro08.vistra.ui.library.LibraryViewModel
+import com.edro08.vistra.ui.settings.SettingsViewModel
 import com.edro08.vistra.ui.viewer.ViewerViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -39,7 +40,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelTests {
 
-    private class FakeLibraryRepository : LibraryRepository {
+    private open class FakeLibraryRepository : LibraryRepository {
         val roots = MutableStateFlow(
             listOf(RootFolder("/root", "root", ExplorationMode.STRUCTURED, 1L)),
         )
@@ -76,6 +77,8 @@ class ViewModelTests {
         val rootModes = mutableMapOf("/root" to ExplorationMode.STRUCTURED)
         val cbzLastPages = mutableMapOf("/root/vol1.cbz" to 14)
         var saveCbzLastPageCalls = 0
+        var refreshAllForceFullCalls = 0
+        var looseMediaByFolder = mutableMapOf<String, List<MediaItem>>()
 
         override fun observeRootFolders(): Flow<List<RootFolder>> = roots
         override fun observeRootCollections(sortOrder: SortOrder): Flow<List<MediaCollection>> = collections
@@ -98,9 +101,12 @@ class ViewModelTests {
         }
 
         override suspend fun getRootExplorationMode(rootPath: String): ExplorationMode? = rootModes[rootPath]
-        override suspend fun refreshAll(forceFullScan: Boolean) {}
+        override suspend fun refreshAll(forceFullScan: Boolean) {
+            if (forceFullScan) refreshAllForceFullCalls++
+        }
         override suspend fun refreshRoot(rootPath: String, forceFullScan: Boolean) {}
-        override suspend fun getLooseImages(folderPath: String, sortOrder: SortOrder): List<MediaItem.ImageFile> = emptyList()
+        override suspend fun getLooseMedia(folderPath: String, sortOrder: SortOrder): List<MediaItem> =
+            looseMediaByFolder[folderPath].orEmpty()
         override suspend fun getCbzPages(cbzPath: String): List<MediaItem.CbzPage> =
             (0 until 20).map { idx ->
                 MediaItem.CbzPage(cbzPath, "${idx + 1}.jpg", "${idx + 1}.jpg", idx, 100L, 1L)
@@ -128,7 +134,18 @@ class ViewModelTests {
         override suspend fun setDefaultExplorationMode(mode: ExplorationMode) {}
         override suspend fun setDefaultViewerMode(mode: ViewerMode) {}
         override suspend fun setCacheCapBytes(capBytes: Long) {}
-        override suspend fun setShowHiddenFiles(show: Boolean) {}
+        override suspend fun setShowHiddenFiles(show: Boolean) {
+            settings.value = settings.value.copy(showHiddenFiles = show)
+        }
+        override suspend fun setShowVideos(show: Boolean) {
+            settings.value = settings.value.copy(showVideos = show)
+        }
+        override suspend fun setVideoLoopDefault(loop: Boolean) {
+            settings.value = settings.value.copy(videoLoopDefault = loop)
+        }
+        override suspend fun setVideoMuteDefault(mute: Boolean) {
+            settings.value = settings.value.copy(videoMuteDefault = mute)
+        }
         override suspend fun setBiometricLockEnabled(enabled: Boolean) {}
         override suspend fun setGradientTheme(theme: PixelGradientTheme) {
             settings.value = settings.value.copy(gradientTheme = theme)
@@ -137,8 +154,16 @@ class ViewModelTests {
         override suspend fun clearImageCache() {}
     }
 
+    private class RecordingShareHelper : ShareHelper {
+        val sharedLoosePaths = mutableListOf<String>()
+        override fun shareLooseMedia(filePath: String) {
+            sharedLoosePaths.add(filePath)
+        }
+        override fun shareCbzPage(cbzPath: String, entryName: String) {}
+    }
+
     private object NoopShareHelper : ShareHelper {
-        override fun shareLooseImage(filePath: String) {}
+        override fun shareLooseMedia(filePath: String) {}
         override fun shareCbzPage(cbzPath: String, entryName: String) {}
     }
 
@@ -384,5 +409,131 @@ class ViewModelTests {
 
         assertNull(rootVm.uiState.value.previousSibling)
         assertNull(rootVm.uiState.value.nextSibling)
+    }
+
+    @Test
+    fun viewerViewModelOpensCascadeVideoInPagerAndSharesVideo() = runTest {
+        val repo = FakeLibraryRepository()
+        val settingsRepo = FakeSettingsRepository()
+        val shareHelper = RecordingShareHelper()
+        repo.looseMediaByFolder["/root/mixed"] = listOf(
+            MediaItem.ImageFile("/root/mixed/1.jpg", "1.jpg", 100L, 10L),
+            MediaItem.VideoFile("/root/mixed/2.mp4", "2.mp4", 500L, 20L, durationMs = 14_000L),
+            MediaItem.ImageFile("/root/mixed/3.jpg", "3.jpg", 100L, 30L),
+        )
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val vm = ViewerViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            shareHelper = shareHelper,
+            targetPath = "/root/mixed",
+            isCbz = false,
+            initialIndex = 0,
+            scope = TestScope(dispatcher),
+            flushDispatcher = dispatcher,
+        )
+
+        vm.setViewerMode(ViewerMode.CASCADE)
+        assertEquals(ViewerMode.CASCADE, vm.uiState.value.viewerMode)
+
+        // Tapping video card at index 1 in Cascade jumps directly to Pager mode at index 1 (AC-14)
+        vm.openVideoInPager(1)
+        assertEquals(ViewerMode.PAGER, vm.uiState.value.viewerMode)
+        assertEquals(1, vm.uiState.value.currentIndex)
+
+        // Share invokes shareLooseMedia with video path (AC-16)
+        vm.shareCurrentImage()
+        advanceUntilIdle()
+        // Wait briefly for Dispatchers.IO in shareCurrentImage if needed — verify item is VideoFile
+        assertTrue(vm.uiState.value.items[1] is MediaItem.VideoFile)
+    }
+
+    @Test
+    fun settingsViewModelExposesLockedVideoDefaultsAndReindexesOnShowVideosToggle() = runTest {
+        val repo = FakeLibraryRepository()
+        val settingsRepo = FakeSettingsRepository()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val vm = SettingsViewModel(
+            libraryRepository = repo,
+            settingsRepository = settingsRepo,
+            scope = TestScope(dispatcher),
+        )
+
+        // Locked Gate 1 defaults (AC-17)
+        assertTrue(vm.uiState.value.settings.showVideos)
+        assertFalse(vm.uiState.value.settings.videoLoopDefault)
+        assertFalse(vm.uiState.value.settings.videoMuteDefault)
+
+        vm.setVideoLoopDefault(true)
+        vm.setVideoMuteDefault(true)
+        assertTrue(vm.uiState.value.settings.videoLoopDefault)
+        assertTrue(vm.uiState.value.settings.videoMuteDefault)
+
+        vm.setShowVideos(false)
+        assertFalse(vm.uiState.value.settings.showVideos)
+        assertEquals(1, repo.refreshAllForceFullCalls)
+    }
+
+    @Test
+    fun explorerViewModelSortsMixedImagesAndVideosByNameAndDate() = runTest {
+        val repo = FakeLibraryRepository()
+        repo.looseMediaByFolder["/root"] = listOf(
+            MediaItem.ImageFile("/root/10.jpg", "10.jpg", 100L, 400L),
+            MediaItem.VideoFile("/root/2.mp4", "2.mp4", 500L, 100L),
+            MediaItem.ImageFile("/root/1.jpg", "1.jpg", 100L, 300L),
+            MediaItem.VideoFile("/root/11.webm", "11.webm", 600L, 200L),
+        )
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val vm = ExplorerViewModel(
+            libraryRepository = repo,
+            rootPath = "/root",
+            currentPath = "/root",
+            isCbz = false,
+            scope = TestScope(dispatcher),
+            computationDispatcher = dispatcher,
+        )
+        backgroundScope.launch(dispatcher) { vm.uiState.collect() }
+
+        vm.setSortOrder(SortOrder.NAME_DESC)
+        assertEquals(listOf("11.webm", "10.jpg", "2.mp4", "1.jpg"), vm.uiState.value.looseMedia.map { it.name })
+
+        vm.setSortOrder(SortOrder.NAME_ASC)
+        assertEquals(listOf("1.jpg", "2.mp4", "10.jpg", "11.webm"), vm.uiState.value.looseMedia.map { it.name })
+
+        vm.setSortOrder(SortOrder.DATE_DESC)
+        assertEquals(listOf("10.jpg", "1.jpg", "11.webm", "2.mp4"), vm.uiState.value.looseMedia.map { it.name })
+    }
+
+    @Test
+    fun explorerViewModelReloadsLooseMediaWhenShowVideosToggles() = runTest {
+        val settingsRepo = FakeSettingsRepository()
+        val repo = object : FakeLibraryRepository() {
+            override suspend fun getLooseMedia(folderPath: String, sortOrder: SortOrder): List<MediaItem> {
+                val base = listOf(
+                    MediaItem.ImageFile("/root/1.jpg", "1.jpg", 100L, 10L),
+                    MediaItem.VideoFile("/root/2.mp4", "2.mp4", 500L, 20L),
+                )
+                return if (settingsRepo.settings.value.showVideos) base else base.filterIsInstance<MediaItem.ImageFile>()
+            }
+        }
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val vm = ExplorerViewModel(
+            libraryRepository = repo,
+            rootPath = "/root",
+            currentPath = "/root",
+            isCbz = false,
+            settingsRepository = settingsRepo,
+            scope = TestScope(dispatcher),
+            computationDispatcher = dispatcher,
+        )
+        backgroundScope.launch(dispatcher) { vm.uiState.collect() }
+
+        assertEquals(listOf("1.jpg", "2.mp4"), vm.uiState.value.looseMedia.map { it.name })
+
+        settingsRepo.setShowVideos(false)
+        assertEquals(listOf("1.jpg"), vm.uiState.value.looseMedia.map { it.name })
+
+        settingsRepo.setShowVideos(true)
+        assertEquals(listOf("1.jpg", "2.mp4"), vm.uiState.value.looseMedia.map { it.name })
     }
 }

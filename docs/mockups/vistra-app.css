@@ -734,3 +734,255 @@ html:not([data-state="covers"]) .mode-btn-to-folders {
 .art-7 { background: linear-gradient(135deg, #312e81, #6366f1); }
 .art-8 { background: linear-gradient(135deg, #14532d, #22c55e); }
 .art-9 { background: linear-gradient(135deg, #431407, #f97316); }
+
+/* ==========================================================================
+   Vistra v2.4 — Video Support ("Semi Reproductor") Geist OLED Styles
+   ========================================================================== */
+
+/* Compact translucent OLED duration pill (dense grid, library carousel, album cover) */
+.video-duration-badge {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(13, 13, 15, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f5f5f7;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.video-duration-badge svg {
+  width: 8px;
+  height: 8px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+/* Video viewport frame inside Immersive Viewer */
+.video-frame-mock {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 16 / 10;
+  border-radius: 4px;
+  background: radial-gradient(circle at 35% 30%, #1e293b 0%, #0f172a 48%, #050507 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92);
+  overflow: hidden;
+}
+
+/* Center floating Play/Pause button (Estilo 4 · 8dp radius) */
+.video-center-play-btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(13, 13, 15, 0.86);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78);
+  transition: background 0.15s ease, transform 0.12s ease;
+  z-index: 12;
+}
+
+.video-center-play-btn:hover {
+  background: rgba(24, 24, 30, 0.94);
+}
+
+.video-center-play-btn:active {
+  transform: translate(-50%, -50%) scale(0.94);
+}
+
+/* Transient ±10s double-tap seek feedback pills */
+.video-seek-badge {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(13, 13, 15, 0.86);
+  color: #f5f5f7;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0.72;
+  transition: opacity 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+  z-index: 10;
+}
+
+.video-seek-badge.is-left {
+  left: 12px;
+}
+
+.video-seek-badge.is-right {
+  right: 12px;
+}
+
+.video-seek-badge.is-flash,
+.video-seek-badge:hover {
+  opacity: 1;
+  border-color: rgba(59, 130, 246, 0.65);
+  color: #93c5fd;
+}
+
+/* Geist OLED Video Bottom Overlay — Variante 3 (Scrubber Libre + Dock compacto D) */
+.video-bottom-dock {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 28px 16px 16px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.84) 38%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 30;
+}
+
+.video-scrubber-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.video-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.video-scrubber::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.video-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  margin-top: -4.5px;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+}
+
+.video-timecode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.video-dock-pill-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.video-controls-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(13, 13, 15, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+}
+
+.video-dock-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 0 4px;
+}
+
+.viewer-pill-icon-btn.is-toggled {
+  color: #60a5fa;
+  background: rgba(59, 130, 246, 0.16);
+}
+
+/* Cascade mode static video card */
+.cascade-video-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 4px;
+  background: radial-gradient(circle at 40% 35%, #1e293b 0%, #0f172a 55%, #07070a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+  cursor: pointer;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Unsupported codec / playback error fallback card */
+.video-error-card {
+  width: 100%;
+  max-width: 320px;
+  padding: 20px 18px;
+  border-radius: 8px;
+  background: rgba(13, 13, 15, 0.94);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.video-error-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #f87171;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

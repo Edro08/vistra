@@ -14,7 +14,7 @@ class AndroidShareHelper(
     private val cbzReader: CbzReader,
 ) : ShareHelper {
 
-    override fun shareLooseImage(filePath: String) {
+    override fun shareLooseMedia(filePath: String) {
         val file = File(filePath)
         if (!file.isFile) return
         shareFile(file)
@@ -31,13 +31,19 @@ class AndroidShareHelper(
             FileProvider.getUriForFile(context, authority, file)
         }.getOrNull() ?: return
 
-        val mime = when (JunkFilter.extractExtension(file.name)) {
+        val ext = JunkFilter.extractExtension(file.name)
+        val isVideo = JunkFilter.isSupportedVideoExtension(file.name)
+        val mime = when (ext) {
             "jpg", "jpeg" -> "image/jpeg"
             "png" -> "image/png"
             "webp" -> "image/webp"
             "gif" -> "image/gif"
             "avif" -> "image/avif"
-            else -> "image/*"
+            "mp4" -> "video/mp4"
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
+            "mkv" -> "video/x-matroska"
+            else -> if (isVideo) "video/*" else "image/*"
         }
 
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -45,7 +51,12 @@ class AndroidShareHelper(
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(intent, context.getString(R.string.share_chooser_title)).apply {
+        val title = if (isVideo) {
+            context.getString(R.string.share_video_chooser_title)
+        } else {
+            context.getString(R.string.share_chooser_title)
+        }
+        val chooser = Intent.createChooser(intent, title).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
