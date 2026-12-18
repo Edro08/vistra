@@ -277,15 +277,15 @@
 
             <div class="row" style="font-size: 10px; color: var(--text-muted)">
               <span>Media3 ExoPlayer (HW)</span>
-              <span>Toque simple: ocultar UI</span>
+              <span>Auto-oculta 3s · Toque: UI</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Geist OLED Video Bottom Dock: Scrubber + Compact 5-icon row (Mode hidden on video) -->
+      <!-- Geist OLED Video Bottom Overlay — Variante 3 (Scrubber Libre + Dock compacto D) -->
       <div class="video-bottom-dock" role="toolbar" aria-label="Controles de video">
-        <div class="video-scrubber-row">
+        <div class="video-scrubber-block">
           <input
             type="range"
             id="mock-video-scrubber"
@@ -295,87 +295,94 @@
             value="4"
             aria-label="Línea de tiempo del video"
           />
-          <span id="mock-video-time" class="video-timecode">0:04 / 0:18</span>
+          <div class="video-timecode-row">
+            <span id="mock-video-time">0:04</span>
+            <span>0:18</span>
+          </div>
         </div>
 
-        <div class="video-controls-row">
-          <button
-            type="button"
-            id="mock-bar-play"
-            class="viewer-pill-icon-btn"
-            title="Reproducir / Pausar"
-            aria-label="Reproducir o pausar"
-          >
-            <svg id="mock-bar-icon-pause" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
-            </svg>
-            <svg id="mock-bar-icon-play" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="display: none" aria-hidden="true">
-              <polygon points="7,4 20,12 7,20"></polygon>
-            </svg>
-          </button>
+        <div class="video-dock-pill-wrap">
+          <div class="video-controls-row">
+            <button
+              type="button"
+              id="mock-bar-play"
+              class="viewer-pill-icon-btn"
+              title="Reproducir / Pausar"
+              aria-label="Reproducir o pausar"
+            >
+              <svg id="mock-bar-icon-pause" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+              <svg id="mock-bar-icon-play" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="display: none" aria-hidden="true">
+                <polygon points="7,4 20,12 7,20"></polygon>
+              </svg>
+            </button>
 
-          <button
-            type="button"
-            id="mock-mute-btn"
-            class="viewer-pill-icon-btn"
-            title="Silenciar / Activar sonido"
-            aria-label="Silenciar o activar sonido"
-          >
-            <svg id="mock-icon-sound" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-              <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
-              <path d="M19 5a9 9 0 0 1 0 14"></path>
-            </svg>
-            <svg id="mock-icon-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-              <line x1="23" y1="9" x2="17" y2="15"></line>
-              <line x1="17" y1="9" x2="23" y2="15"></line>
-            </svg>
-          </button>
+            <button
+              type="button"
+              id="mock-mute-btn"
+              class="viewer-pill-icon-btn"
+              title="Silenciar / Activar sonido"
+              aria-label="Silenciar o activar sonido"
+            >
+              <svg id="mock-icon-sound" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+                <path d="M19 5a9 9 0 0 1 0 14"></path>
+              </svg>
+              <svg id="mock-icon-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </button>
 
-          <button
-            type="button"
-            id="mock-loop-btn"
-            class="viewer-pill-icon-btn"
-            title="Alternar bucle"
-            aria-label="Alternar bucle"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="17 1 21 5 17 9"></polyline>
-              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
-              <polyline points="7 23 3 19 7 15"></polyline>
-              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
-            </svg>
-          </button>
+            <button
+              type="button"
+              id="mock-loop-btn"
+              class="viewer-pill-icon-btn"
+              title="Alternar bucle"
+              aria-label="Alternar bucle"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="17 1 21 5 17 9"></polyline>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                <polyline points="7 23 3 19 7 15"></polyline>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+              </svg>
+            </button>
 
-          <button
-            type="button"
-            class="viewer-pill-icon-btn"
-            data-set-state="video-details"
-            title="Detalles del video"
-            aria-label="Detalles del video"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"></circle>
-              <path d="M12 16v-4"></path>
-              <path d="M12 8h.01"></path>
-            </svg>
-          </button>
+            <span class="video-dock-divider" aria-hidden="true"></span>
 
-          <button
-            type="button"
-            class="viewer-pill-icon-btn"
-            data-set-state="share"
-            title="Compartir video"
-            aria-label="Compartir video"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
-              <polyline points="16 6 12 2 8 6"></polyline>
-              <line x1="12" y1="2" x2="12" y2="15"></line>
-            </svg>
-          </button>
+            <button
+              type="button"
+              class="viewer-pill-icon-btn"
+              data-set-state="video-details"
+              title="Detalles del video"
+              aria-label="Detalles del video"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 16v-4"></path>
+                <path d="M12 8h.01"></path>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              class="viewer-pill-icon-btn"
+              data-set-state="share"
+              title="Compartir video"
+              aria-label="Compartir video"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                <polyline points="16 6 12 2 8 6"></polyline>
+                <line x1="12" y1="2" x2="12" y2="15"></line>
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -1000,12 +1007,15 @@
 
         function syncUi() {
           const val = Number(scrubber.value) || 0;
-          timeEl.textContent = fmt(val) + " / " + fmt(totalSec);
+          timeEl.textContent = fmt(val);
 
           const cPause = document.getElementById("mock-center-icon-pause");
           const cPlay = document.getElementById("mock-center-icon-play");
           const bPause = document.getElementById("mock-bar-icon-pause");
           const bPlay = document.getElementById("mock-bar-icon-play");
+          if (centerPlayBtn) {
+            centerPlayBtn.style.display = isPlaying ? "none" : "inline-flex";
+          }
           if (cPause && cPlay) {
             cPause.style.display = isPlaying ? "" : "none";
             cPlay.style.display = isPlaying ? "none" : "";

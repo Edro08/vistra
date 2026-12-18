@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,6 +61,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,6 +108,7 @@ import com.edro08.vistra.ui.viewer.video.VideoControlsDock
 import com.edro08.vistra.ui.viewer.video.VideoPlayerController
 import com.edro08.vistra.ui.viewer.video.VideoPlayerPage
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -131,10 +134,38 @@ fun ViewerScreen(
     val activeItem = state.items.getOrNull(state.currentIndex)
     val isActiveVideo = activeItem is MediaItem.VideoFile && state.viewerMode != ViewerMode.CASCADE
     val doublePageSpreads = remember(state.items) { buildDoublePageSpreads(state.items) }
+    var isVideoScrubbing by remember { mutableStateOf(false) }
+    var videoInteractionTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(isActiveVideo) {
         if (!isActiveVideo) {
+            isVideoScrubbing = false
             videoController.stopAndClear()
+        }
+    }
+
+    // Auto-hide video controls after 3s while actively playing and not scrubbing
+    LaunchedEffect(
+        isActiveVideo,
+        state.controlsVisible,
+        videoPlaybackState.isPlaying,
+        isVideoScrubbing,
+        videoInteractionTick,
+        state.currentIndex,
+        state.showDetailsSheet,
+        showPageJumpSheet,
+    ) {
+        if (
+            isActiveVideo &&
+            state.controlsVisible &&
+            videoPlaybackState.isPlaying &&
+            !isVideoScrubbing &&
+            !videoPlaybackState.hasError &&
+            !state.showDetailsSheet &&
+            !showPageJumpSheet
+        ) {
+            delay(3_000L)
+            viewModel.setControlsVisible(false)
         }
     }
 
@@ -263,6 +294,7 @@ fun ViewerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
+                    .displayCutoutPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Surface(
@@ -328,32 +360,34 @@ fun ViewerScreen(
             }
         }
 
-        // Bottom floating overlay: 5-icon VideoControlsDock when active item is video,
-        // otherwise unified image/CBZ pill [ Prev | Mode · (RTL) · Details · Share | Next ]
+        // Bottom floating overlay: Variante 3 full-width gradient + thin scrubber + compact Geist dock
+        // for active videos, otherwise unified image/CBZ pill [ Prev | Mode · (RTL) · Details · Share | Next ]
         AnimatedVisibility(
             visible = state.controlsVisible && state.items.isNotEmpty(),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isActiveVideo) {
-                    VideoControlsDock(
-                        state = videoPlaybackState,
-                        onTogglePlayPause = videoController::togglePlayPause,
-                        onToggleMute = videoController::toggleMute,
-                        onToggleLoop = videoController::toggleLoop,
-                        onSeekTo = videoController::seekTo,
-                        onOpenDetails = viewModel::openDetails,
-                        onShare = viewModel::shareCurrentImage,
-                    )
-                } else {
+            if (isActiveVideo) {
+                VideoControlsDock(
+                    state = videoPlaybackState,
+                    onTogglePlayPause = videoController::togglePlayPause,
+                    onToggleMute = videoController::toggleMute,
+                    onToggleLoop = videoController::toggleLoop,
+                    onSeekTo = videoController::seekTo,
+                    onOpenDetails = viewModel::openDetails,
+                    onShare = viewModel::shareCurrentImage,
+                    onScrubbingChanged = { isVideoScrubbing = it },
+                    onInteraction = { videoInteractionTick++ },
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     val hasSiblings = state.previousSibling != null || state.nextSibling != null
                     Surface(
                         shape = RoundedCornerShape(8.dp),

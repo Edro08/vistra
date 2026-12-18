@@ -133,14 +133,16 @@ Diseñado para integrarse de forma nativa en la estética **Geist OLED** (`#0000
 - **Exclusión `.cbz`**: los archivos `.cbz` nunca muestran videos ni badges de duración (`AC-09`).
 
 #### 2. Visor Inmersivo de Video — Modo Paginado (`03-visor.html` · `3. Video (Paginado)`)
-- **Canvas y barras flotantes**: fondo `#000000` puro. Un toque simple alterna simultáneamente la barra superior (`←` + título/contador) y el dock inferior de video, idéntico al visor de imágenes (`AC-13`).
-- **Botón central Play / Pausa**: control flotante cuadrado redondeado **Estilo 4** (`52×52dp`, radio `8dp`, `#0D0D0F` ~86% alfa, borde `1dp` `rgba(255, 255, 255, 0.25)`) visible cuando los controles están desplegados o cuando el video está pausado.
-- **Dock inferior Geist OLED (`8dp` radius, `#0D0D0F` 92% alfa, borde `0.25f`)**:
-  - **Fila superior (Línea de tiempo)**: scrubber interactivo (`accent: #3B82F6`) + código de tiempo en `GeistMono` (`0:04 / 0:18` o `0:04:12 / 1:05:22`).
-  - **Fila inferior (5 iconos compactos, sin desbordamiento)**:
+- **Canvas y barras flotantes**: fondo `#000000` puro. Un toque simple alterna simultáneamente la barra superior Geist (`←` + título/contador, Estilo D) y el bloque inferior de video. Mientras el video se reproduce y el usuario no está arrastrando la barra, los controles **se ocultan automáticamente tras 3 segundos** (`AC-13`).
+- **Sin Play duplicado al centro**: durante la reproducción el botón Play/Pausa vive únicamente en el dock inferior; solo aparece un botón central discreto **Estilo 4** (`▶`, `52×52dp`, `8dp` radius) cuando el video está pausado y los controles están ocultos.
+- **Bloque inferior — Variante 3 (Scrubber Libre + Dock compacto Geist D)**:
+  - **Degradado inferior suave** (`transparent → rgba(0,0,0,0.84)`) de ancho completo con márgenes seguros en vertical y horizontal (landscape).
+  - **Scrubber redondeado personalizado** (sin `Slider` grueso de Material 3 y sin barra *sharp*): pista redondeada delgada (`3dp`, progreso `#FFFFFF`, resto blanco 24% alfa), punto circular blanco (`12dp`, crece a `15dp` al arrastrar) con **búsqueda en vivo** (*live scrubbing*) que consume el gesto horizontal para no pelear con `HorizontalPager`. Debajo, tiempos en `GeistMono` (`0:04` a la izquierda, `0:18` a la derecha).
+  - **Dock compacto centrado (`8dp` radius, `#0D0D0F` 90% alfa, borde `0.25f`, idéntico al dock de fotos)** con 5 iconos separados por un divisor vertical sutil `|`:
     1. `Play / Pausa`
     2. `Silenciar / Sonido` (tinte `#60A5FA` cuando silenciado)
     3. `Bucle` (tinte `#60A5FA` cuando activo)
+    - `|` *(divisor sutil)*
     4. `Detalles (ⓘ)` (abre hoja de metadatos de video)
     5. `Compartir` (hoja nativa Android `video/*` vía `FileProvider`)
   - *Nota*: cuando el elemento activo en Paginado es un video, el botón de cambio de modo de lectura (`Paginado / Cascada / Doble página`) **se oculta** del dock inferior para mantener controles limpios y sin saturación.

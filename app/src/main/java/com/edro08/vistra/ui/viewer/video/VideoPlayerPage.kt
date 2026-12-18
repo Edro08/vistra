@@ -99,11 +99,11 @@ fun VideoPlayerPage(
         }
     }
 
-    // Periodic scrubber position sync while active and playing
+    // Periodic scrubber position sync while active and playing (80ms for smooth short-clip scrubbing)
     LaunchedEffect(isActivePage, playbackState.isPlaying, video.path) {
         while (isActivePage && playbackState.activePath == video.path && playbackState.isPlaying) {
             controller.syncPosition()
-            delay(200L)
+            delay(80L)
         }
     }
 
@@ -207,11 +207,12 @@ fun VideoPlayerPage(
             )
         }
 
-        // Center Estilo 4 Play / Pause button
+        // Subtle center Play button ONLY when paused and dock controls are hidden (no duplicate Play/Pause)
         val showCenterButton = isBoundToThisVideo &&
             !playbackState.hasError &&
             !playbackState.isBuffering &&
-            (controlsVisible || !playbackState.isPlaying)
+            !playbackState.isPlaying &&
+            !controlsVisible
         AnimatedVisibility(
             visible = showCenterButton,
             enter = fadeIn(),

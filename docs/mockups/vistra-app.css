@@ -857,52 +857,84 @@ html:not([data-state="covers"]) .mode-btn-to-folders {
   color: #93c5fd;
 }
 
-/* Geist OLED floating Video Bottom Dock (Scrubber + Compact 6-icon row) */
+/* Geist OLED Video Bottom Overlay — Variante 3 (Scrubber Libre + Dock compacto D) */
 .video-bottom-dock {
   position: absolute;
-  bottom: 16px;
-  left: 14px;
-  right: 14px;
-  padding: 10px 12px 8px;
-  border-radius: 8px;
-  background: rgba(13, 13, 15, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 28px 16px 16px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.84) 38%, transparent);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   z-index: 30;
 }
 
-.video-scrubber-row {
+.video-scrubber-block {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .video-scrubber {
-  flex: 1;
-  height: 4px;
-  accent-color: #3b82f6;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
   cursor: pointer;
 }
 
-.video-timecode {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
+.video-scrubber::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
 }
 
-.video-controls-row {
+.video-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  margin-top: -4.5px;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+}
+
+.video-timecode-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.video-dock-pill-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.video-controls-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(13, 13, 15, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+}
+
+.video-dock-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 0 4px;
 }
 
 .viewer-pill-icon-btn.is-toggled {

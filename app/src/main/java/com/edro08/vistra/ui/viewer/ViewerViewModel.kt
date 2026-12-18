@@ -204,6 +204,10 @@ class ViewerViewModel(
         _uiState.update { it.copy(controlsVisible = !it.controlsVisible) }
     }
 
+    fun setControlsVisible(visible: Boolean) {
+        _uiState.update { if (it.controlsVisible == visible) it else it.copy(controlsVisible = visible) }
+    }
+
     fun setViewerMode(mode: ViewerMode) {
         _uiState.update { it.copy(viewerMode = mode) }
         val rtl = _uiState.value.isRtlReading
